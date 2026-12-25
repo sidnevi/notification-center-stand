@@ -102,7 +102,7 @@ svg { display: block; flex-shrink: 0; }
   column-gap: 154px;
   align-items: start;
   padding: 21px 16px 0;
-  background: #000;
+  background: transparent;
   height: var(--status-bar-height);
   flex-shrink: 0;
   color: var(--text);
@@ -200,12 +200,32 @@ svg { display: block; flex-shrink: 0; }
   line-height: 1.2;
   text-wrap: balance;
 }
-.deck .screen-title { text-align: center; }
+.deck-heading {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  pointer-events: none;
+}
+.deck-heading .screen-title {
+  margin: 0;
+  line-height: 1.16;
+  letter-spacing: -.4px;
+}
+.card-category {
+  margin: 10px 0 0;
+  color: var(--secondary);
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 500;
+  letter-spacing: -.3px;
+  transition: opacity 160ms ease;
+}
+.deck:has(.notice.exiting) .card-category { opacity: 0; }
 .screen h2:focus { outline: none; }
 .deck-play {
   display: grid;
   flex: 1;
-  grid-template-rows: minmax(0, 1fr) auto minmax(0, 2fr);
+  grid-template-rows: minmax(32px, 1fr) auto minmax(0, 2.4fr);
 }
 .deck-actions {
   position: absolute;
@@ -259,28 +279,28 @@ svg { display: block; flex-shrink: 0; }
 }
 .swipe-glow {
   position: absolute;
-  inset-block: -176px;
+  inset-block: -224px;
   width: 154px;
   opacity: 0;
   pointer-events: none;
   background: radial-gradient(
-    ellipse 148px 218px at var(--glow-origin) 50%,
-    rgb(var(--glow-color) / .28) 0%,
-    rgb(var(--glow-color) / .19) 28%,
-    rgb(var(--glow-color) / .08) 57%,
-    rgb(var(--glow-color) / .025) 78%,
+    ellipse 148px 49% at var(--glow-origin) 50%,
+    rgb(var(--glow-color) / .42) 0%,
+    rgb(var(--glow-color) / .30) 28%,
+    rgb(var(--glow-color) / .14) 57%,
+    rgb(var(--glow-color) / .04) 78%,
     rgb(var(--glow-color) / 0) 100%
   );
   transition: opacity var(--card-settle);
 }
+.swipe-glow.yes, .deck[data-direction="yes"] .notice.dragging { --glow-color: 42 167 91; }
+.swipe-glow.no, .deck[data-direction="no"] .notice.dragging { --glow-color: 243 92 105; }
 .swipe-glow.yes {
   right: -24px;
-  --glow-color: 42 167 91;
   --glow-origin: calc(100% + 8px);
 }
 .swipe-glow.no {
   left: -24px;
-  --glow-color: 243 92 105;
   --glow-origin: -8px;
 }
 .deck[data-direction="yes"] .swipe-glow.yes,
@@ -316,6 +336,30 @@ svg { display: block; flex-shrink: 0; }
 }
 .notice.exiting { z-index: 4; }
 .notice.dragging { cursor: grabbing; transition: none; }
+/* The masked strip follows the corner radius without changing the card layout. */
+.notice.dragging.at-edge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background:
+    linear-gradient(110deg, transparent 30%, rgb(var(--glow-color) / .55) 44%,
+      #ffffffb3 50%, rgb(var(--glow-color) / .55) 56%, transparent 70%) 50% 50% / 230% 100% no-repeat,
+    rgb(var(--glow-color) / .32);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: var(--edge-strength);
+  animation: edge-sheen 1.65s ease-in-out infinite;
+}
+.deck[data-direction="no"] .notice.dragging.at-edge::after { transform: scaleX(-1); }
+@keyframes edge-sheen {
+  0% { background-position: 110% 50%; opacity: calc(.62 * var(--edge-strength)); }
+  50% { opacity: var(--edge-strength); }
+  100% { background-position: -10% 50%; opacity: calc(.62 * var(--edge-strength)); }
+}
 .notice-copy { flex: 1; min-width: 0; pointer-events: none; }
 .notice-title { position: relative; margin: 0 0 7px; font-size: 16px; line-height: 1.2; font-weight: 550; }
 .notice-title::before {
@@ -340,6 +384,7 @@ svg { display: block; flex-shrink: 0; }
   pointer-events: none;
 }
 .avatar img { display: block; }
+.notice .avatar img { transform: scale(.75); }
 .deck.hint-active { --hint-cycle: 4200ms ease-in-out 480ms infinite; }
 .deck.hint-active .notice[data-depth="0"] { animation: swipe-hint var(--hint-cycle); }
 .deck.hint-active .swipe-glow.yes { animation: hint-right var(--hint-cycle); }
@@ -392,9 +437,89 @@ svg { display: block; flex-shrink: 0; }
   scroll-padding-block-end: calc(var(--settings-footer-height) + 8px);
   scrollbar-width: none;
 }
+.screen:has(> .settings-actions[hidden]) { --settings-footer-height: var(--home-bar-height); }
 .settings .screen-title { margin: 0; }
 .settings-description { margin: 16px 0 24px; font-size: 17px; line-height: 20px; letter-spacing: -.41px; }
 .settings-groups { display: grid; gap: 20px; }
+.settings-calendar {
+  container-type: inline-size;
+  padding-top: 6px;
+  -webkit-font-smoothing: antialiased;
+}
+.settings-calendar :is(.screen-title, .preference-group-header label span, .preference-group-header p, .preference) {
+  letter-spacing: normal;
+}
+.settings-calendar .preference-group-header label span { max-width: 228px; }
+@container (max-width: 318px) {
+  .settings-calendar .preference {
+    padding-inline: 6px;
+    gap: 8px;
+    hyphens: auto;
+    overflow-wrap: anywhere;
+  }
+  .settings-calendar .preference-group-header { padding-inline: 6px; }
+  .settings-calendar .calendar-promo h3 { font-size: clamp(16px, 7cqi - 1px, 20px); }
+}
+.calendar-promo {
+  position: relative;
+  padding: 16px 20px 20px;
+  margin-bottom: 20px;
+  border-radius: 24px;
+  background: #1c1c1e;
+}
+.calendar-promo h3 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+.calendar-promo p {
+  margin: 8px 0 14px;
+  color: #9299a2;
+  font-size: 15px;
+  line-height: 18px;
+}
+.calendar-promo :is(h3, p) { max-width: 208px; margin-right: 44px; }
+.calendar-badge {
+  position: absolute;
+  inset: 16px 16px auto auto;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #428bf9;
+  background: currentColor;
+}
+.calendar-promo.connected .calendar-badge { color: #244442; }
+.calendar-promo button {
+  position: relative;
+  min-height: 30px;
+  padding: 6px 11px;
+  border-radius: 16px;
+  background: #ffffff1a;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.calendar-promo button::after { content: ""; position: absolute; inset: -7px 0; }
+.calendar-promo button:active { background: #ffffff26; }
+.agenda { padding: 8px 16px 32px; overflow-y: auto; }
+.agenda .screen-title { margin: 0 0 24px; }
+.agenda h3 { font-size: 20px; margin: 24px 0 12px; }
+.agenda article {
+  display: grid;
+  grid-template-columns: 55px 1fr;
+  gap: 8px;
+  padding: 18px 16px;
+  border-radius: 20px;
+  background: #1c1c1e;
+  font-size: 16px;
+  line-height: 21px;
+}
+.agenda time { color: #78abff; font-variant-numeric: tabular-nums; }
+.agenda p { margin: 5px 0 0; color: var(--secondary); font-size: 15px; }
+
 .preference-group { padding: 12px; border-radius: 32px; background: #333; }
 .preference-group-header { padding: 16px 12px; }
 .preference-group-header label { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; cursor: pointer; }
@@ -643,7 +768,6 @@ button.dashboard-icon:hover { background: #ffffff25; }
 .app[data-view="welcome"] {
   background: var(--sheet-backdrop);
 }
-.app[data-view="welcome"] .status { background: var(--sheet-backdrop); }
 .welcome {
   position: absolute;
   inset: 0;
@@ -887,8 +1011,13 @@ button.dashboard-icon:hover { background: #ffffff25; }
     margin: auto 16px 0;
     padding-block-end: 24px;
   }
-  .deck { overflow-y: auto; }
-  .deck-play { grid-template-rows: minmax(12px, 3fr) auto minmax(12px, 2fr); }
+  .deck { overflow-x: hidden; overflow-y: auto; }
+  .swipe-glow { inset-block: clamp(-224px, 250px - 60dvh, -72px); }
+  @media (max-height: 640px) {
+    .deck { padding-block: 12px 0; }
+    .deck .screen-title { font-size: 24px; }
+  }
+  .deck-play { grid-template-rows: minmax(24px, 1fr) auto minmax(24px, 1fr); }
   .deck-actions {
     flex: none;
     position: static;
@@ -1183,6 +1312,143 @@ button.dashboard-icon:hover { background: #ffffff25; }
 }
 .empty-placeholder span { border-radius: 24px; background: #1c1c1e; }
 
+/* Notification onboarding · 375 × 812 reference */
+.welcome-setup {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 16px 16px max(48px, calc(var(--home-bar-height) + 14px));
+}
+.welcome-setup .sheet-close { position: static; flex: none; }
+.welcome-illustration {
+  flex: 1 0 148px;
+  min-width: 0;
+  display: grid;
+  place-items: end center;
+  container-type: size;
+  margin-block: 8px 24px;
+  pointer-events: none;
+}
+.welcome-phone {
+  position: absolute;
+  width: 375px;
+  height: 510px;
+  border-radius: 61px 61px 0 0;
+  border: 2px solid #67676b;
+  border-bottom: 0;
+  background: #000;
+  overflow: hidden;
+  transform-origin: bottom center;
+  transform: scale(.675);
+  mask-image: linear-gradient(
+    black 52%, rgb(0 0 0 / 94%) 60%, rgb(0 0 0 / 74%) 68%,
+    rgb(0 0 0 / 36%) 76%, rgb(0 0 0 / 8%) 86%, transparent 96%
+  );
+}
+@supports (transform: scale(tan(atan2(1px, 2px)))) {
+  .welcome-phone { transform: scale(min(.675, tan(atan2(100cqh, 510px)), tan(atan2(100cqw, 375px)))); }
+}
+.welcome-phone .status {
+  height: 48px;
+  padding-top: 21px;
+  background: black;
+}
+.welcome-phone .status :is(.status-time, .status-levels) { display: flex; }
+.welcome-phone .nav { display: flex; justify-content: space-between; }
+.welcome-phone .inbox { height: calc(100% - 118px); overflow: hidden; padding: 14px 14px 0; }
+.welcome-phone .inbox h2 { margin: 0 0 28px; }
+/* Phone header stays fixed as the feed moves underneath it. */
+.preview-feed {
+  --event-gap: 198px; /* 154px event + 44px gap */
+  --group-step: 280px; /* heading, two cards and the gap before the next heading */
+  display: grid;
+  gap: 44px;
+}
+.preview-feed section + section { margin: 0; }
+.preview-feed .inbox-card { min-height: 78px; }
+.preview-feed .inbox-card h3, .preview-feed .inbox-card p { white-space: nowrap; }
+.inbox-event {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 154px;
+  padding: 20px;
+  text-align: center;
+  border-radius: 24px;
+  background: #1c1c1e;
+}
+.inbox-event-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 12px;
+  border-radius: 50%;
+  color: #80aeff;
+  background: #33415c;
+}
+.inbox-event h3 { margin: 0; font-size: 17px; line-height: 20px; letter-spacing: -.41px; }
+.inbox-event p { margin: 4px 0 0; font-size: 15px; line-height: 18px; color: var(--secondary); }
+.inbox > .inbox-event + section { margin-top: 44px; }
+
+.welcome-setup .welcome-copy { text-align: center; padding: 0; }
+.welcome-setup .screen-title { line-height: 36px; margin: 0; }
+.welcome-setup .welcome-copy p { max-width: 310px; margin: 16px auto 0; text-wrap: balance; }
+.welcome-setup .bottom-actions { position: static; margin: 24px 0 0; padding: 0; }
+.welcome-setup .primary { background: #ffdd2d; }
+.welcome-setup .primary:active { background: #f0cb17; }
+@media (max-height: 720px) and (hover: none) {
+  .welcome-setup { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+  .welcome-illustration { margin-bottom: 12px; }
+  .welcome-setup .bottom-actions { margin-top: 16px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .screen-push-source .welcome-setup * { animation: none !important; }
+  .preview-feed {
+    --tour: 14s cubic-bezier(.22,.74,.27,1) both;
+    animation: preview-scroll var(--tour);
+  }
+  .preview-feed .inbox-event { animation: preview-event var(--tour); }
+  .preview-feed .inbox-card {
+    animation: preview-arrival 540ms var(--arrival) cubic-bezier(.2,.8,.25,1.05) backwards;
+  }
+  .preview-feed .inbox-card + .inbox-card {
+    animation: preview-push 540ms var(--arrival) cubic-bezier(.2,.8,.25,1) backwards;
+  }
+  .preview-feed section:first-of-type { --arrival: 1.65s; }
+  .preview-feed section:last-of-type { --arrival: 5.85s; }
+  .preview-feed .inbox-card:first-child { animation-delay: calc(var(--arrival) - .9s); }
+  .welcome-setup .welcome-copy { animation: intro-copy 350ms 160ms ease-out backwards; }
+  .welcome-setup .welcome-illustration { animation: intro-phone 540ms 120ms cubic-bezier(.2,.8,.25,1) backwards; }
+  .welcome-setup.is-closing { animation: sheet-push 240ms ease-in reverse both; }
+}
+@keyframes intro-phone {
+  from { opacity: 0; transform: translateY(28px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes preview-scroll {
+  0%, 25%, 62%, 72% { transform: translateY(calc(-1 * var(--event-gap))); }
+  32%, 54% { transform: translateY(calc(-1 * (var(--event-gap) + var(--group-step)))); }
+  80%, 100% { transform: none; }
+}
+@keyframes preview-event {
+  0%, 72% { opacity: 0; transform: scale(.88); }
+  80%, 100% { opacity: 1; transform: none; }
+}
+@keyframes preview-arrival {
+  from { opacity: 0; transform: translateY(-18px) scale(.93); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes preview-push {
+  from { opacity: 0; transform: translateY(-32px) scale(.95); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes intro-copy {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation: none !important; }
   .demo-menu-sheet::backdrop { animation: none; }
@@ -1197,11 +1463,6 @@ button.dashboard-icon:hover { background: #ffffff25; }
 <link rel="icon" href="./icon-192.png">
 </head>
 <body>
-<svg class="sr-only" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-  <symbol id="calendar" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 10h16m-11 5h2"/></symbol>
-  <symbol id="spark" viewBox="0 0 24 24"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2Z"/></symbol>
-  <symbol id="tag" viewBox="0 0 24 24"><path d="M4 4h7l9 9-7 7-9-9V4Zm4 4h.01"/></symbol>
-</svg>
 <main class="demo">
   <div class="demo-menu-slot">
   <aside class="demo-sidebar" id="demo-menu" aria-label="Сценарии стенда" data-node-id="14947:299313">
@@ -1212,6 +1473,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
         Онбординг в ЦУ
       </button>
       <button type="button" class="demo-link demo-subitem" data-scenario="transactions" aria-pressed="false">Транзакционка</button>
+      <button type="button" class="demo-link demo-subitem" data-scenario="calendar" aria-pressed="false">Синхронизация календаря</button>
       <button type="button" class="demo-link demo-subitem" data-scenario="empty" aria-pressed="false">Empty State</button>
       <div class="demo-variants" hidden>
         <button type="button" class="demo-variant" data-empty-variant="empty" aria-pressed="true">Пустой экран</button>
@@ -1264,33 +1526,11 @@ button.dashboard-icon:hover { background: #ffffff25; }
   </dialog>
 </main>
 <script>
-const examples = [
-  {
-    id: 'meeting', type: 'Важные уведомления', title: 'Информация о встрече',
-    text: 'Сегодня с 12:00 до 14:00 к вам приедет Евгений. Не забудьте паспорт', icon: 'box',
-  },
-  {
-    id: 'operations', type: 'Поступление средств', title: 'Деньги поступили',
-    text: '25 000 ₽ зачислены на расчётный счёт.', icon: 'ruble',
-  },
-  {
-    id: 'reminders', type: 'Списание средств', title: 'Завтра платёж',
-    text: '28 декабря спишем 12 400 ₽ по графику платежей.', icon: 'calendar',
-  },
-  {
-    id: 'accounting', type: 'Бухгалтерия', title: 'Выписка для бухгалтерии',
-    text: 'Выписка за месяц готова. Её можно скачать со страницы счёта.', icon: 'spark',
-  },
-  {
-    id: 'fuel', type: 'Топливо', title: 'Скидка на топливо',
-    text: 'Партнёр сервиса даёт 20% на первую заправку.', icon: 'tag',
-  },
-];
 const preferenceGroups = [
   {
     id: 'company', title: 'По событиям компании',
     options: [
-      ['reminders', 'Списание средств', 'debit', true],
+      ['reminders', 'Списания со счёта компании', 'debit', true],
       ['operations', 'Поступление средств', 'income', true],
       ['accountHold', 'Приостановление операций и аресты', 'lock'],
       ['accounting', 'Бухгалтерия', 'accounting'],
@@ -1302,18 +1542,46 @@ const preferenceGroups = [
     id: 'personal', title: 'Личные уведомления',
     options: [
       ['cardPurchases', 'Покупки по карте', 'card'],
-      ['personalDebit', 'Списание средств', 'debit', true],
+      ['personalDebit', 'Списания с личного счёта', 'debit', true],
       ['trafficFines', 'Штрафы ГИБДД', 'fines', true],
       ['invoices', 'Выставление счетов', 'invoice'],
-      ['meeting', 'Важные уведомления', 'important'],
+      ['meeting', 'Встречи с банком', 'important'],
       ['fuel', 'Топливо', 'fuel'],
     ],
   },
 ];
+const preferenceLabels = Object.fromEntries(preferenceGroups.flatMap(group => group.options));
+const examples = [
+  {
+    id: 'meeting', title: 'Сегодня встреча с Евгением',
+    text: 'Представитель банка приедет с 12:00 до 14:00. Подготовьте паспорт', category: 'meeting',
+  },
+  {
+    id: 'operations', title: 'Деньги поступили',
+    text: '25 000 ₽ зачислены на расчётный счёт.', category: 'account',
+  },
+  {
+    id: 'reminders', title: 'Платёж по кредиту',
+    text: 'Завтра спишем 12 400 ₽ со счёта компании', category: 'payment',
+  },
+  {
+    id: 'personalDebit', title: 'Перевод выполнен',
+    text: 'Перевели Анне 2 500 ₽ с личного счёта', category: 'payment',
+  },
+  {
+    id: 'accounting', title: 'Выписка для бухгалтерии',
+    text: 'Выписка за месяц готова. Её можно скачать со страницы счёта.', category: 'account',
+  },
+  {
+    id: 'fuel', title: 'Скидка на топливо',
+    text: 'Партнёр сервиса даёт 20% на первую заправку.', category: 'marketing',
+  },
+].map(example => ({ ...example, type: preferenceLabels[example.id] }));
 const preferenceNames = preferenceGroups.flatMap(({options}) => options.map(([name]) => name));
 const emptyPreferences = Object.fromEntries(preferenceNames.map(name => [name, false]));
 const defaultPreferences = Object.fromEntries(preferenceNames.map(name => [name, true]));
 const storageKey = 'notification-center-onboarding-demo-v1';
+const calendarStorageKey = 'notification-center-calendar-demo-v1';
 const firstVisitKey = 'notification-center-first-visit-v1';
 const emptyOffers = [
   { heading: 'Сгонять в Калининград?', action: 'Найти билеты', destination: 'Билеты в Калининград', nodeId: '14961:317073' },
@@ -1346,7 +1614,8 @@ const compactAction = nav.querySelector('.nav-action');
 const statusBar = document.querySelector('.status');
 const announcement = document.querySelector('#announcement');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-let saved = readSaved();
+let saved = readSaved(storageKey);
+let calendarPreferences = readSaved(calendarStorageKey) ?? { ...emptyPreferences, reminders: true };
 let visitedInbox = readFirstVisit();
 let view = 'main';
 let scenario = 'onboarding';
@@ -1398,9 +1667,9 @@ function readFirstVisit() {
   }
 }
 
-function readSaved() {
+function readSaved(key) {
   try {
-    const data = JSON.parse(localStorage.getItem(storageKey));
+    const data = JSON.parse(localStorage.getItem(key));
     if (data && preferenceNames.some(name => typeof data[name] === 'boolean')) {
       const knownChoices = Object.fromEntries(Object.entries(data).filter(([, value]) => typeof value === 'boolean'));
       return { ...emptyPreferences, ...knownChoices };
@@ -1411,14 +1680,18 @@ function readSaved() {
   return null;
 }
 
-function icon(name, size = 18) {
-  return `<svg aria-hidden="true" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#${name}"/></svg>`;
-}
+// Иконки категорий из Figma 303:111576. У рубля исходный SVG — тёмная маска.
+const notificationIcons = {
+  meeting: 'inbox-box.svg',
+  account: 'ruble.svg',
+  payment: 'inbox-wallet.svg',
+  marketing: 'inbox-diamond.svg',
+};
 
-function cardIcon(example) {
-  if (example.icon === 'box') return '<img src="assets/box.svg" alt="" draggable="false">';
-  if (example.icon === 'ruble') return '<img src="assets/ruble.svg" alt="" draggable="false">';
-  return icon(example.icon, 19);
+function notificationAvatar(category) {
+  const file = notificationIcons[category];
+  const ink = category === 'account' ? 'light-ink' : '';
+  return `<span class="avatar"><img class="${ink}" src="assets/${file}" alt="" draggable="false"></span>`;
 }
 
 function dashboardMarkup(behindSheet = false) {
@@ -1471,13 +1744,13 @@ function dashboardMarkup(behindSheet = false) {
   </div>`;
 }
 
-const loanPayment = ['Платеж по кредиту', 'Списано 328303.65 рублей', 'inbox-wallet.svg'];
-const paymentInformation = ['Информация по платежу', 'Списан платеж по кредитной линии: 17007', 'inbox-wallet.svg'];
+const loanPayment = ['Платёж по\u00a0кредиту', 'Списали 328\u00a0303,65\u00a0₽', 'payment'];
+const paymentInformation = ['Платёж по\u00a0кредитной\u00a0линии', 'Списали 17\u00a0007\u00a0₽', 'payment'];
 
-function inboxCard([title, text, file]) {
+function inboxCard([title, text, category]) {
   return `<article class="inbox-card">
     <div><h3>${title}</h3><p>${text}</p></div>
-    <span class="avatar"><img src="assets/${file}" alt=""></span>
+    ${notificationAvatar(category)}
   </article>`;
 }
 
@@ -1646,6 +1919,25 @@ screen.addEventListener('scroll', event => {
   }
 }, true);
 
+function eventMarkup() {
+  return `<article class="inbox-event">
+    <span class="inbox-event-icon" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M3 16 15 4l5 5L8 21H3zm13-13 1.4-1.4a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L21 8zM10 21h11v1H9z"/>
+      </svg>
+    </span>
+    <h3>Документы на подпись</h3>
+    <p>1 документ</p>
+  </article>`;
+}
+
+function inboxSection(title, entries) {
+  return `<section>
+    <h2 tabindex="-1">${title}</h2>
+    <div class="inbox-cards">${entries.map(inboxCard).join('')}</div>
+  </section>`;
+}
+
 function inboxMarkup(withTransactions = false) {
   const groups = [
     ['Важное', [
@@ -1653,16 +1945,13 @@ function inboxMarkup(withTransactions = false) {
       paymentInformation,
     ]],
     ['Полезное', [
-      ['Ответьте покупателям', 'У вас есть непрочитанные отзывы на Wildberries — нейросеть в Селлере поможет ответить в пару кликов.', 'inbox-diamond.svg'],
-      [examples[0].title, examples[0].text, 'inbox-box.svg'],
+      ['Ответьте покупателям', 'У вас есть непрочитанные отзывы на Wildberries — нейросеть в Селлере поможет ответить в пару кликов.', 'marketing'],
+      [examples[0].title, examples[0].text, examples[0].category],
     ]],
   ];
-  const cards = groups.map(([title, entries]) => `<section>
-      <h2 tabindex="-1">${title}</h2>
-      <div class="inbox-cards">${entries.map(inboxCard).join('')}</div>
-    </section>`).join('');
+  const cards = groups.map(([title, entries]) => inboxSection(title, entries)).join('');
   return `<div class="inbox${withTransactions ? ' transactions' : ''}" data-node-id="14929:132433">
-    ${withTransactions ? `<div class="transactions-content">${cards}</div>` : cards}
+    ${withTransactions ? `<div class="transactions-content">${cards}</div>` : eventMarkup() + cards}
   </div>${withTransactions ? `<div class="transactions-footer">
     <button class="transactions-action" type="button" data-action="open-operations">
       <img src="assets/transactions-arrows.svg" alt="">Транзакции
@@ -1674,10 +1963,13 @@ function deckMarkup() {
   const hint = hintPending && !reducedMotion.matches;
   const cards = examples.slice(index).map((example, depth) => `<article class="notice" data-depth="${depth}" ${depth > 0 ? 'aria-hidden="true"' : ''} ${example.id === 'meeting' ? 'data-node-id="14917:293436"' : ''} aria-label="Пример уведомления">
     <div class="notice-copy"><h3 class="notice-title">${example.title}</h3><p class="notice-text">${example.text}</p></div>
-    <span class="avatar">${cardIcon(example)}</span>
+    ${notificationAvatar(example.category)}
   </article>`).join('');
   return `<div class="deck${hint ? ' hint-active' : ''}" ${hint ? 'data-swipe-hint' : ''}>
-    <h2 class="screen-title" tabindex="-1">Какие уведомления присылать?</h2>
+    <header class="deck-heading">
+      <h2 class="screen-title" tabindex="-1" aria-describedby="deck-category">Присылать такие уведомления?</h2>
+      <p class="card-category" id="deck-category"></p>
+    </header>
     <div class="deck-play">
       <div class="swipe-zone">
         <span class="swipe-glow yes" aria-hidden="true"></span>
@@ -1706,12 +1998,48 @@ function currentPreferences() {
   return { ...preferenceBaseline(), ...draft, ...reviewChanges };
 }
 
+// Demo only: the connection belongs to this scenario, not the device calendar.
+let calendarConnected = false;
+function calendarCard() {
+  const title = calendarConnected ? 'Календарь синхронизирован' : 'Синхронизировать с календарем';
+  const description = calendarConnected
+    ? 'Все ваши дела и дедлайны хранятся в календаре'
+    : 'Подтягиваем важные дела и дедлайны, чтобы ничего не пропустить';
+  return `<section class="calendar-promo${calendarConnected ? ' connected' : ''}">
+    <span class="calendar-badge" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+        <path d="M2 5h20v13l-4 4H2Z" fill="#fff" fill-opacity=".92"/>
+        <path d="M2 3h20v5H2z" fill="#fff" fill-opacity=".64"/>
+        <path d="m8 14 3 3 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </span>
+    <h3>${title}</h3>
+    <p>${description}</p>
+    <button type="button" data-action="${calendarConnected ? 'open-calendar' : 'connect-calendar'}">${calendarConnected ? 'Перейти в календарь' : 'Подключить'}</button>
+  </section>`;
+}
+
+function calendarMarkup() {
+  return `<div class="agenda">
+    <h2 tabindex="-1" class="screen-title">Календарь</h2>
+    <h3>Сегодня</h3>
+    <article><time>12:00</time><div>Встреча с Евгением<p>До 14:00 · Возьми паспорт</p></div></article>
+    <h3>Завтра</h3>
+    <article><time>10:00</time><div>Платёж по кредиту<p>На счёте должно быть 12 400 ₽</p></div></article>
+  </div>`;
+}
+
+function calendarPreferencesChanged() {
+  return preferenceNames.some(name => editing[name] !== calendarPreferences[name]);
+}
+
 function reviewMarkup() {
   const values = currentPreferences();
   const isEditing = view === 'edit';
+  const showCalendar = isEditing && scenario === 'calendar';
   const reviewTitle = isEditing ? 'Настройка уведомлений' : 'Проверь свой выбор';
   const description = isEditing
-    ? 'Включи типы уведомлений, которые хочешь получать'
+    ? `Включи ${showCalendar ? 'типы уведомлений' : 'уведомления'}, которые хочешь получать`
     : hasAnsweredAllCards()
       ? 'Все карточки пройдены. Проверь настройки перед сохранением.'
       : 'Твои свайпы учтены. Для остальных типов показаны текущие настройки.';
@@ -1725,16 +2053,17 @@ function reviewMarkup() {
     </div>
     ${options.map(([name, label, icon, muted]) => `<label class="preference">
       <span class="preference-icon${muted ? ' muted-mask' : ''}"><img src="assets/settings-${icon}.svg" alt=""></span>
-      <span>${label}</span>
+      <span>${showCalendar && name === 'operations' ? 'Поступление' : label}</span>
       <input type="checkbox" class="preference-switch" role="switch" name="${name}" ${values[name] ? 'checked' : ''}>
     </label>`).join('')}
   </section>`).join('');
-  return `<div class="settings" data-node-id="14931:133437">
+  return `<div class="settings${showCalendar ? ' settings-calendar' : ''}" data-node-id="${showCalendar ? '14971:322442' : '14931:133437'}">
     <h2 class="screen-title" tabindex="-1">${reviewTitle}</h2>
     <p class="settings-description">${description}</p>
+    ${showCalendar ? calendarCard() : ''}
     <div class="settings-groups">${groups}</div>
   </div>
-  <div class="bottom-actions settings-actions">
+  <div class="bottom-actions settings-actions"${showCalendar && !calendarPreferencesChanged() ? ' hidden' : ''}>
     <button type="button" class="primary" data-action="save">Сохранить настройки</button>
     ${isEditing
       ? '<button type="button" class="secondary-button" data-action="cancel-edit">Отмена</button>'
@@ -1742,13 +2071,38 @@ function reviewMarkup() {
   </div>`;
 }
 
+const introVariant = new URLSearchParams(location.search).get('intro');
+
+function welcomePreview() {
+  return `<div class="welcome-illustration" aria-hidden="true" inert>
+    <div class="welcome-phone">
+      ${statusBar.outerHTML}
+      <div class="nav" data-variant="inbox">
+        <span class="nav-back"><img src="assets/inbox-back.svg" alt=""></span>
+        <span class="nav-back"><img src="assets/inbox-settings.svg" alt=""></span>
+      </div>
+      <div class="inbox">
+        <div class="preview-feed">
+          ${eventMarkup()}
+          ${inboxSection('Важное', [loanPayment, paymentInformation])}
+          ${inboxSection('Полезное', [
+            ['Выписка готова', 'Скачай выписку за декабрь', 'account'],
+            ['Скидка на топливо', 'Сэкономь 20% на заправке', 'marketing'],
+          ])}
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
 function welcomeMarkup() {
-  return `${dashboardMarkup(true)}<div class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title" data-node-id="14935:133975">
+  const classic = introVariant === 'classic';
+  return `${dashboardMarkup(true)}<div class="welcome${classic ? '' : ' welcome-setup'}" role="dialog" aria-modal="true" aria-labelledby="welcome-title" data-node-id="${classic ? '14935:133975' : '14983:325138'}">
     <button type="button" class="nav-back sheet-close" data-action="close-sheet" aria-label="Закрыть"><img class="back-icon" src="assets/intro-close.svg" alt=""></button>
-    <div class="welcome-hero"><img src="assets/intro-bell.svg" alt=""></div>
+    ${classic ? '<div class="welcome-hero"><img src="assets/intro-bell.svg" alt=""></div>' : welcomePreview()}
     <div class="welcome-copy">
-      <h2 class="screen-title" tabindex="-1" id="welcome-title">Уведомления</h2>
-      <p>Выбери, какие уведомления хочешь получать.</p>
+      <h2 class="screen-title" tabindex="-1" id="welcome-title">${classic ? 'Уведомления' : 'Только нужные<br>уведомления'}</h2>
+      <p>${classic ? 'Выбери, какие уведомления хочешь получать.' : 'Листай карточки и\u00a0выбирай, о\u00a0чём тебе сообщать'}</p>
     </div>
     <div class="bottom-actions">
       <button type="button" class="primary" data-action="restart">Настроить</button>
@@ -1769,6 +2123,7 @@ function updateDeckNavigation() {
     progress.setAttribute('aria-valuetext', stepLabel);
     progressCount.textContent = stepLabel;
     progressFill.style.width = `${step / examples.length * 100}%`;
+    screen.querySelector('.card-category').textContent = examples[index].type;
     const choiceLabel = screen.querySelector('.card-choice');
     const { id } = examples[index];
     const choice = reviewChanges[id] ?? draft[id];
@@ -1779,11 +2134,12 @@ function updateDeckNavigation() {
 
 function render(focusTarget = '') {
   clearScreenPush();
+  appPage.querySelector(':scope > .welcome.is-closing')?.remove();
   window.clearTimeout(emptySleepTimer);
   app.querySelector('.completion-toast')?.remove();
   gesture = null;
   const isInbox = view === 'inbox' || view === 'transactions' || view === 'empty';
-  const useInboxHeader = isInbox || view === 'review' || view === 'edit' || view === 'empty-target' || view === 'operations';
+  const useInboxHeader = isInbox || view === 'agenda' || view === 'review' || view === 'edit' || view === 'empty-target' || view === 'operations';
   const isDashboard = view === 'main' || view === 'welcome';
   const previousView = app.dataset.view;
   app.dataset.view = view;
@@ -1791,11 +2147,12 @@ function render(focusTarget = '') {
   compactAction.hidden = true;
   nav.dataset.variant = useInboxHeader ? 'inbox' : '';
   nav.hidden = isDashboard;
-  home.hidden = isDashboard;
+  home.hidden = isDashboard || (scenario === 'calendar' && view === 'edit');
   settingsButton.hidden = !isInbox;
   const backIcon = useInboxHeader ? 'assets/inbox-back.svg' : 'assets/nav-back.svg';
   back.querySelector('img').setAttribute('src', backIcon);
   switch (view) {
+    case 'agenda': screen.innerHTML = calendarMarkup(); break;
     case 'main': screen.innerHTML = dashboardMarkup(); break;
     case 'welcome': screen.innerHTML = welcomeMarkup(); break;
     case 'deck': screen.innerHTML = deckMarkup(); break;
@@ -1820,6 +2177,22 @@ function render(focusTarget = '') {
   updateDeckNavigation();
   hintPending = false;
   if (focusTarget) (screen.querySelector(focusTarget) ?? back).focus({preventScroll: true});
+}
+
+function closeWelcome() {
+  const sheet = screen.querySelector('.welcome-setup');
+  if (reducedMotion.matches || !sheet) {
+    showInbox();
+    return;
+  }
+  // Keep the sheet in front of the destination while it slides down.
+  sheet.inert = true;
+  sheet.classList.add('is-closing');
+  showInbox();
+  appPage.append(sheet);
+  const exit = sheet.getAnimations().find(animation => animation.animationName === 'sheet-push');
+  if (exit) exit.finished.then(() => sheet.remove(), () => sheet.remove());
+  else sheet.remove();
 }
 
 function openNotifications() {
@@ -1956,6 +2329,12 @@ function selectScenario(nextScenario) {
   resetButton.hidden = scenario !== 'onboarding';
   closeDemoMenu();
   view = scenario === 'onboarding' ? 'main' : scenario;
+  if (scenario === 'calendar') {
+    calendarConnected = false;
+    settingsOrigin = 'inbox';
+    editing = { ...calendarPreferences };
+    view = 'edit';
+  }
   render(view === 'main' ? '[data-action="notifications"]' : 'h2');
 }
 
@@ -2004,7 +2383,7 @@ function pushScreen(nextView, direction = 1) {
   }
 
   const source = appPage.cloneNode(true);
-  const scrollingRegion = '.settings, .transactions, .operations-page';
+  const scrollingRegion = '.settings, .agenda, .transactions, .operations-page';
   const outgoingScrollTop = screen.querySelector(scrollingRegion)?.scrollTop ?? 0;
   const statusBefore = getComputedStyle(statusBar);
   const { height, backgroundColor } = statusBefore;
@@ -2069,7 +2448,7 @@ function undo() {
   delete reviewChanges[id];
   view = 'deck';
   render('h2');
-  announcement.textContent = `Выбор отменён. Пример ${index + 1} из ${examples.length}. ${examples[index].title}`;
+  announcement.textContent = `Выбор отменён. Пример ${index + 1} из ${examples.length}. ${examples[index].type}. ${examples[index].title}`;
 }
 
 function preview(card, direction) {
@@ -2124,7 +2503,7 @@ function decide(card, direction) {
       deck.dataset.direction = '';
       deck.querySelector('.deck-save').disabled = false;
       updateDeckNavigation();
-      announcement.textContent = `${answer} Пример ${index + 1} из ${examples.length}. ${examples[index].title}`;
+      announcement.textContent = `${answer} Пример ${index + 1} из ${examples.length}. ${examples[index].type}. ${examples[index].title}`;
     }
     if (action === 'save-partial') saveDeckSelection();
   };
@@ -2266,9 +2645,11 @@ function showCompletionConfetti() {
 }
 
 function storePreferences(preferences) {
-  saved = { ...preferences };
+  const isCalendar = scenario === 'calendar';
+  if (isCalendar) calendarPreferences = { ...preferences };
+  else saved = { ...preferences };
   try {
-    localStorage.setItem(storageKey, JSON.stringify(saved));
+    localStorage.setItem(isCalendar ? calendarStorageKey : storageKey, JSON.stringify(preferences));
     return 'Настройки сохранены в этом браузере.';
   } catch {
     return 'Настройки сохранены до закрытия страницы.';
@@ -2305,6 +2686,8 @@ back.addEventListener('click', () => {
   } else if (view === 'deck') {
     view = 'welcome';
     render('#welcome-title');
+  } else if (view === 'agenda') {
+    pushScreen('edit', -1);
   } else if (view === 'edit') {
     showInbox(settingsOrigin);
   } else if (view === 'operations') {
@@ -2321,7 +2704,7 @@ back.addEventListener('click', () => {
 compactAction.addEventListener('click', openOperations);
 settingsButton.addEventListener('click', () => {
   settingsOrigin = view;
-  editing = { ...(saved ?? defaultPreferences) };
+  editing = { ...(scenario === 'calendar' ? calendarPreferences : saved ?? defaultPreferences) };
   view = 'edit';
   render('h2');
 });
@@ -2341,6 +2724,13 @@ screen.addEventListener('click', event => {
       updateEmptyState(true);
       break;
     case 'empty-offer': pushScreen('empty-target'); break;
+    case 'connect-calendar':
+      calendarConnected = true;
+      screen.querySelector('.calendar-promo').outerHTML = calendarCard();
+      screen.querySelector('[data-action="open-calendar"]').focus({preventScroll: true});
+      announcement.textContent = 'Календарь синхронизирован';
+      break;
+    case 'open-calendar': pushScreen('agenda'); break;
     case 'save': save(currentPreferences()); break;
     case 'save-partial':
       if (view === 'deck' && index > 0) saveDeckSelection();
@@ -2348,7 +2738,7 @@ screen.addEventListener('click', event => {
     case 'restart': restart(); break;
     case 'cancel-edit': showInbox(settingsOrigin); break;
     case 'open-operations': openOperations(); break;
-    case 'close-sheet': showInbox(); break;
+    case 'close-sheet': closeWelcome(); break;
     case 'skip': skipDeck(); break;
   }
 });
@@ -2357,7 +2747,7 @@ screen.addEventListener('keydown', event => {
   if (view !== 'welcome') return;
   if (event.key === 'Escape') {
     event.preventDefault();
-    showInbox();
+    closeWelcome();
     return;
   }
   if (event.key !== 'Tab') return;
@@ -2396,6 +2786,12 @@ screen.addEventListener('change', event => {
     settings[toggle.name] = toggle.checked;
     groupToggle.checked = choices.every(choice => choice.checked);
   }
+  if (scenario === 'calendar' && view === 'edit') {
+    const actions = screen.querySelector('.settings-actions');
+    const wasHidden = actions.hidden;
+    actions.hidden = !calendarPreferencesChanged();
+    if (wasHidden && !actions.hidden) toggle.scrollIntoView({block: 'nearest'});
+  }
 });
 
 screen.addEventListener('pointerdown', event => {
@@ -2423,10 +2819,14 @@ screen.addEventListener('pointermove', event => {
   const rotation = Math.atan2(pose.b, pose.a) * 180 / Math.PI;
   gesture.card.style.transform = `translate(${offset + pose.e * blend}px, ${verticalOffset + pose.f * blend}px) rotate(${offset * .075 + rotation * blend}deg)`;
   const distance = Math.abs(dx);
-  const isHorizontal = distance > Math.abs(dy);
+  const isHorizontal = distance > Math.abs(dy) * 1.25;
   const swipeProgress = isHorizontal ? Math.min(distance / gesture.threshold, 1) : 0;
   gesture.deck.style.setProperty('--drag-lift', .65 * swipeProgress);
-  gesture.deck.style.setProperty('--swipe-glow-opacity', swipeProgress);
+  gesture.deck.style.setProperty('--swipe-glow-opacity', Math.sqrt(swipeProgress));
+  // Start just before the leading edge reaches the 24px screen gutter.
+  const edgeStrength = isHorizontal ? Math.min(1, Math.max(0, (distance - 16) / 52)) : 0;
+  gesture.card.classList.toggle('at-edge', edgeStrength > 0);
+  gesture.card.style.setProperty('--edge-strength', edgeStrength);
   const direction = swipeProgress > 0 ? swipeDirection(dx) : '';
   preview(gesture.card, direction);
 });
@@ -2437,6 +2837,8 @@ function releaseGesture(event) {
   gesture = null;
   const dx = (event.clientX - x) / frameScale;
   const dy = (event.clientY - y) / frameScale;
+  card.classList.remove('at-edge');
+  card.style.removeProperty('--edge-strength');
   deck.classList.remove('tracking');
   deck.style.removeProperty('--drag-lift');
   deck.style.removeProperty('--swipe-glow-opacity');
@@ -2456,7 +2858,13 @@ for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   screen.addEventListener(event, releaseGesture);
 }
 
-render();
+// Review links always open the sheet without changing the saved first visit.
+if (introVariant === 'classic' || introVariant === 'preview') {
+  view = 'welcome';
+  render('#welcome-title');
+} else {
+  render();
+}
 </script>
 <script>
 if (window.isSecureContext && 'serviceWorker' in navigator) {
