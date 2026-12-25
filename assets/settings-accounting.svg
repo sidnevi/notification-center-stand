@@ -1,0 +1,24 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="AvatarIcon">
+<mask id="mask0_0_4175" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="3" y="2" width="18" height="20">
+<g id="Mask">
+<path id="Mask_2" d="M21 2.5H7C4.79086 2.5 3 4.29086 3 6.5V22H17C19.2091 22 21 20.2091 21 18V2.5ZM18.5 12.5H17.5C16.3954 12.5 15.5 13.3954 15.5 14.5V19.5H16.5C17.6046 19.5 18.5 18.6046 18.5 17.5V12.5ZM7 12.5H9V14C9 14.8284 8.32843 15.5 7.5 15.5H5.5V14C5.5 13.1716 6.17157 12.5 7 12.5ZM9 16.5H7C6.17157 16.5 5.5 17.1716 5.5 18V19.5H7.5C8.32843 19.5 9 18.8284 9 18V16.5ZM12 12.5H14V14C14 14.8284 13.3284 15.5 12.5 15.5H10.5V14C10.5 13.1716 11.1716 12.5 12 12.5ZM14 16.5H12C11.1716 16.5 10.5 17.1716 10.5 18V19.5H12.5C13.3284 19.5 14 18.8284 14 18V16.5ZM7.5 5C6.39543 5 5.5 5.89543 5.5 7V9.5H16.5C17.6046 9.5 18.5 8.60457 18.5 7.5V5H7.5Z" fill-rule="evenodd" clip-rule="evenodd" fill="url(#paint0_linear_0_4175)"/>
+<path id="Mask_3" d="M5.5 7C5.5 5.89543 6.39543 5 7.5 5H18.5V7.5C18.5 8.60457 17.6046 9.5 16.5 9.5H5.5V7Z" fill="url(#paint1_linear_0_4175)"/>
+<path id="Mask_4" opacity="0.2" d="M18.5 12.5H17.5C16.3954 12.5 15.5 13.3954 15.5 14.5V19.5H16.5C17.6046 19.5 18.5 18.6046 18.5 17.5V12.5Z" fill="black"/>
+</g>
+</mask>
+<g mask="url(#mask0_0_4175)">
+<path id="Color" d="M0 0H24V24H0V0Z" fill="#9299A2"/>
+</g>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_4175" x1="6.4875" y1="5.9125" x2="18.2497" y2="16.9128" gradientUnits="userSpaceOnUse">
+<stop/>
+<stop offset="1" stop-opacity="0.7"/>
+</linearGradient>
+<linearGradient id="paint1_linear_0_4175" x1="13.5" y1="9.5" x2="10" y2="4" gradientUnits="userSpaceOnUse">
+<stop stop-opacity="0.15"/>
+<stop offset="1" stop-opacity="0.35"/>
+</linearGradient>
+</defs>
+</svg>

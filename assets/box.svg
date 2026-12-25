@@ -1,0 +1,14 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="17.984" height="17.984" viewBox="0 0 17.984 17.984" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="tui-ic-medium / box">
+<mask id="mask0_0_3496" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="1" y="0" width="16" height="17">
+<g id="Mask">
+<path id="Mask_2" opacity="0.5" d="M1.49867 4.12136L8.99199 7.49336L11.719 6.26622C11.6717 6.22695 11.6192 6.19313 11.5622 6.16597L4.46517 2.78645L6.83452 1.72024L13.8102 5.04197C13.9016 5.0855 13.9814 5.14609 14.0465 5.21887L16.4853 4.12136L9.91449 1.16449C9.32783 0.900486 8.65616 0.900486 8.06949 1.16449L1.49867 4.12136Z" fill-rule="evenodd" clip-rule="evenodd" fill="black"/>
+<path id="Mask_3" d="M15.1598 13.7098C15.9665 13.3468 16.4853 12.5444 16.4853 11.6598L16.4853 4.12133L14.0465 5.21881C14.1672 5.35378 14.2374 5.53068 14.2374 5.71845V8.87958L11.9894 9.89119V6.84245C11.9894 6.61662 11.8879 6.40652 11.719 6.26617L8.992 7.49333L1.49867 4.12133L1.49867 11.6598C1.49867 12.5444 2.01747 13.3468 2.82417 13.7098L8.992 16.4853L15.1598 13.7098Z" fill-rule="evenodd" clip-rule="evenodd" fill="black"/>
+<path id="Mask_4" opacity="0.5" d="M11.9894 9.91771V6.86897C11.9894 6.64315 11.8879 6.43305 11.719 6.29269L14.0465 5.24533C14.1672 5.38031 14.2374 5.5572 14.2374 5.74497V8.90611L11.9894 9.91771Z" fill-rule="evenodd" clip-rule="evenodd" fill="black"/>
+</g>
+</mask>
+<g mask="url(#mask0_0_3496)">
+<path id="Color" d="M0 0H17.984V17.984H0V0Z" fill="white"/>
+</g>
+</g>
+</svg>

@@ -1,0 +1,40 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="224.694" height="224.694" viewBox="0 0 224.694 224.694" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="bell">
+<g id="clapper-swing">
+<path id="clapper" d="M109.051 132.573C117.504 133.701 123.441 141.467 122.313 149.919C121.185 158.37 113.42 164.309 104.967 163.181C96.5147 162.053 90.5778 154.286 91.7053 145.835C92.8331 137.383 100.599 131.446 109.051 132.573Z" fill="url(#paint0_linear_0_1617)"/>
+<path id="clapper-shadow" d="M109.051 132.573C117.504 133.701 123.441 141.467 122.313 149.919C121.185 158.37 113.42 164.309 104.967 163.181C96.5147 162.053 90.5778 154.286 91.7053 145.835C92.8331 137.383 100.599 131.446 109.051 132.573Z" fill="url(#paint1_linear_0_1617)"/>
+</g>
+<path id="knob" d="M113.517 51.8671C119.041 51.8671 123.519 56.3457 123.519 61.8691C123.519 67.3945 119.041 71.8711 113.517 71.8711C107.992 71.8711 103.513 67.3945 103.513 61.8691C103.513 56.3457 107.992 51.8671 113.517 51.8671Z" fill="url(#paint2_linear_0_1617)"/>
+<path id="dome" d="M113.482 67.4531C117.236 67.4531 121.066 67.9961 124.654 69.1074C138.902 73.5234 147.279 86.6719 149.17 100.916C149.521 103.574 149.525 106.248 149.525 108.924C149.525 113.801 149.392 118.734 151.142 123.377C153.125 128.639 157.068 132.795 160.537 137.102H66.4273C69.8961 132.795 73.8394 128.639 75.8219 123.377C77.5719 118.734 77.4371 113.801 77.4371 108.924C77.4371 106.248 77.443 103.574 77.7945 100.916C79.6851 86.6719 88.0621 73.5234 102.31 69.1074C105.898 67.9961 109.728 67.4531 113.482 67.4531Z" fill="url(#paint3_linear_0_1617)"/>
+<path id="rim" d="M72.3238 131.912H154.283C158.775 131.912 162.418 135.555 162.418 140.047C162.418 144.539 158.775 148.182 154.283 148.182H72.3238C67.8316 148.182 64.189 144.539 64.189 140.047C64.189 135.555 67.8316 131.912 72.3238 131.912Z" fill="url(#paint4_linear_0_1617)"/>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_1617" x1="90.877" y1="149.252" x2="120.416" y2="157.327" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FAA319"/>
+<stop offset="0.33" stop-color="#F99A19"/>
+<stop offset="0.67" stop-color="#F88F17"/>
+<stop offset="1" stop-color="#F78B14"/>
+</linearGradient>
+<linearGradient id="paint1_linear_0_1617" x1="107.016" y1="147.872" x2="106.471" y2="151.957" gradientUnits="userSpaceOnUse">
+<stop stop-color="#E06400" stop-opacity="0.8"/>
+<stop offset="1" stop-color="#E06400" stop-opacity="0"/>
+</linearGradient>
+<linearGradient id="paint2_linear_0_1617" x1="111.601" y1="52.0839" x2="115.453" y2="71.664" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FDE740"/>
+<stop offset="0.33" stop-color="#FDD32F"/>
+<stop offset="0.67" stop-color="#FCAC1F"/>
+<stop offset="1" stop-color="#F1710A"/>
+</linearGradient>
+<linearGradient id="paint3_linear_0_1617" x1="110.318" y1="67.5098" x2="115.556" y2="134.926" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FEE133"/>
+<stop offset="0.25" stop-color="#FCD32A"/>
+<stop offset="0.5" stop-color="#FCC928"/>
+<stop offset="0.75" stop-color="#FCC025"/>
+<stop offset="1" stop-color="#FAA120"/>
+</linearGradient>
+<linearGradient id="paint4_linear_0_1617" x1="113.293" y1="107.786" x2="113.293" y2="154.453" gradientUnits="userSpaceOnUse">
+<stop offset="0.25" stop-color="#FFD836"/>
+<stop offset="1" stop-color="#F9951B"/>
+</linearGradient>
+</defs>
+</svg>

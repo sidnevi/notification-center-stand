@@ -1,0 +1,2472 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Настройка уведомлений · Интерактивный стенд</title>
+<style>
+:root {
+  color-scheme: dark;
+  --text: #f6f7f8;
+  --screen-heading-size: 30px;
+  --secondary: #a4a9b3;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  background: #252628;
+  color: var(--text);
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 280px; }
+button, input { font: inherit; }
+button {
+  color: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+button:focus-visible, input:focus-visible { outline: 2px solid #a7c5ff; outline-offset: 3px; }
+button:disabled { cursor: default; }
+[hidden] { display: none !important; }
+svg { display: block; flex-shrink: 0; }
+.stage {
+  position: relative;
+  --frame-scale: 1;
+  --frame-width: 393px;
+  --frame-height: 830px;
+  height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  overflow: clip;
+}
+.reset-first-visit {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+  min-height: 40px;
+  padding: 0 13px;
+  border: 1px solid #ffffff25;
+  border-radius: 12px;
+  background: #ffffff08;
+  color: #d3d5d9;
+  font-size: 13px;
+}
+.reset-first-visit:hover { background: #ffffff13; color: var(--text); }
+@media (max-width: 920px) {
+  .stage { padding-block: 62px; }
+  .reset-first-visit {
+    top: 8px;
+    right: 12px;
+    padding-inline: 10px;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+}
+.phone-slot {
+  position: relative;
+  width: calc(var(--frame-width) * var(--frame-scale));
+  height: calc(var(--frame-height) * var(--frame-scale));
+}
+.phone {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: var(--frame-width);
+  padding: 8px;
+  border: 1px solid #ffffff29;
+  border-radius: 46px;
+  background: #111318;
+  box-shadow: 0 24px 70px #0009, inset 0 0 0 2px #ffffff08;
+  transform: scale(var(--frame-scale));
+  transform-origin: top left;
+}
+.app {
+  --status-bar-height: 48px;
+  --home-bar-height: 34px;
+  --sheet-backdrop: #171717;
+  position: relative;
+  width: 375px;
+  height: 812px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 37px;
+  background: #000;
+  isolation: isolate;
+}
+.status {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 154px;
+  align-items: start;
+  padding: 21px 16px 0;
+  background: #000;
+  height: var(--status-bar-height);
+  flex-shrink: 0;
+  color: var(--text);
+}
+.status :is(.status-time, .status-levels) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+}
+.status-time { padding-top: 2px; font-size: 17px; font-weight: 590; line-height: 22px; white-space: nowrap; }
+.status-levels { gap: 7px; padding-top: 1px; }
+.status-levels img { display: block; flex-shrink: 0; }
+.app-page {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  background: inherit;
+}
+.screen-push-source {
+  position: absolute;
+  inset-inline: 0;
+  pointer-events: none;
+}
+.screen-push-source :is(.welcome, .dashboard.is-pushed) { animation: none; }
+.nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px minmax(0, 1fr);
+  align-items: center;
+  height: 70px;
+  flex-shrink: 0;
+  padding: 6px 16px 0;
+}
+.nav-back { min-height: 44px; border-radius: 22px; }
+.nav-back {
+  position: relative;
+  z-index: 1;
+  width: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #ffffff0f, #ffffff03);
+  border: 1px solid #ffffff13;
+  border-top-color: #ffffff37;
+}
+.back-icon { display: block; filter: brightness(0) invert(1); }
+.nav-settings { grid-area: 1 / 3; justify-self: end; }
+.nav-back:hover { background: #18181a; color: var(--text); }
+.screen { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.home {
+  position: relative;
+  width: 100%;
+  height: var(--home-bar-height);
+  display: grid;
+  justify-items: center;
+  align-items: end;
+  padding-bottom: 8px;
+  flex-shrink: 0;
+}
+.home img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.home::after { content: ""; z-index: 1; bottom: 8px; width: 133px; height: 5px; background: var(--text); border-radius: 5px; }
+.deck { --card-settle: 240ms cubic-bezier(.2,.8,.25,1); flex: 1; display: flex; flex-direction: column; padding-block: 24px 12px; padding-inline: 24px; }
+.progress {
+  position: relative;
+  grid-area: 1 / 2;
+  width: 100%;
+  transition: opacity 180ms ease;
+}
+.progress-track {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #ffffff26;
+}
+.progress-fill { display: block; height: 100%; background: #428bf9; border-radius: inherit; transition: width 240ms ease; }
+.progress-count {
+  position: absolute;
+  inset-block-start: calc(100% + 5px);
+  inset-inline: 0;
+  color: var(--secondary);
+  font-size: 12px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+.screen-title {
+  margin: 0 0 8px;
+  font-size: var(--screen-heading-size);
+  font-weight: 700;
+  letter-spacing: .36px;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.deck .screen-title { text-align: center; }
+.screen h2:focus { outline: none; }
+.deck-play {
+  display: grid;
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 2fr);
+}
+.deck-actions {
+  position: absolute;
+  inset-inline: 16px;
+  inset-block-end: 24px;
+  display: grid;
+  grid-template-rows: 56px 56px;
+  gap: 6px;
+}
+.deck-save, .deck-skip {
+  min-height: 56px;
+  padding: 16px;
+  border-radius: 16px;
+  background: #ffffff1a;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: -.41px;
+}
+.deck-save {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 180ms ease, visibility 180ms;
+}
+.deck-save:enabled { opacity: 1; visibility: visible; }
+.deck-skip { transition: background-color 180ms ease, color 180ms ease; }
+.deck-save:hover, .deck-skip:hover { background: #ffffff26; }
+.deck-save:enabled + .deck-skip { background: transparent; color: var(--secondary); }
+.deck-save:enabled + .deck-skip:hover { color: var(--text); }
+.swipe-zone {
+  position: relative;
+  grid-row: 2;
+}
+.card-stack {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+}
+.card-choice {
+  position: absolute;
+  inset: calc(100% + 24px) 0 auto;
+  margin: 0;
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  pointer-events: none;
+}
+.swipe-glow {
+  position: absolute;
+  inset-block: -176px;
+  width: 154px;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 148px 218px at var(--glow-origin) 50%,
+    rgb(var(--glow-color) / .28) 0%,
+    rgb(var(--glow-color) / .19) 28%,
+    rgb(var(--glow-color) / .08) 57%,
+    rgb(var(--glow-color) / .025) 78%,
+    rgb(var(--glow-color) / 0) 100%
+  );
+  transition: opacity var(--card-settle);
+}
+.swipe-glow.yes {
+  right: -24px;
+  --glow-color: 42 167 91;
+  --glow-origin: calc(100% + 8px);
+}
+.swipe-glow.no {
+  left: -24px;
+  --glow-color: 243 92 105;
+  --glow-origin: -8px;
+}
+.deck[data-direction="yes"] .swipe-glow.yes,
+.deck[data-direction="no"] .swipe-glow.no { opacity: var(--swipe-glow-opacity, 1); }
+.notice {
+  position: relative;
+  grid-area: 1 / 1;
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  min-height: 113px;
+  padding: 16px 16px 16px 20px;
+  border-radius: 24px;
+  background: #1c1c1e;
+  user-select: none;
+  touch-action: pan-y;
+  cursor: grab;
+  transition: transform var(--card-settle), opacity 240ms ease, filter 240ms ease;
+}
+.notice:not([data-depth="0"]) { pointer-events: none; }
+.notice[data-depth="0"] { z-index: 3; }
+.notice[data-depth="1"] {
+  z-index: 2;
+  transform: translateY(calc(11px * (1 - var(--drag-lift, 0)))) scale(calc(.945 + .055 * var(--drag-lift, 0)));
+  filter: brightness(calc(.67 + .33 * var(--drag-lift, 0)));
+}
+.deck.tracking .notice[data-depth="1"], .deck.tracking .swipe-glow { transition: none; }
+.notice[data-depth="2"] { z-index: 1; transform: translateY(20px) scale(.87); filter: brightness(.46); }
+.notice[data-depth]:not([data-depth="0"], [data-depth="1"], [data-depth="2"]) {
+  opacity: 0;
+  transform: translateY(24px) scale(.82);
+  filter: brightness(.4);
+}
+.notice.exiting { z-index: 4; }
+.notice.dragging { cursor: grabbing; transition: none; }
+.notice-copy { flex: 1; min-width: 0; pointer-events: none; }
+.notice-title { position: relative; margin: 0 0 7px; font-size: 16px; line-height: 1.2; font-weight: 550; }
+.notice-title::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: -10px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #428bf9;
+}
+.notice-text { margin: 0; color: #a4a9b3; font-size: 14px; line-height: 1.3; }
+.avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: #ffffff26;
+  pointer-events: none;
+}
+.avatar img { display: block; }
+.deck.hint-active { --hint-cycle: 4200ms ease-in-out 480ms infinite; }
+.deck.hint-active .notice[data-depth="0"] { animation: swipe-hint var(--hint-cycle); }
+.deck.hint-active .swipe-glow.yes { animation: hint-right var(--hint-cycle); }
+.deck.hint-active .swipe-glow.no { animation: hint-left var(--hint-cycle); }
+@keyframes swipe-hint {
+  0%, 25%, 30%, 55%, 100% { transform: none; }
+  10%, 15% { transform: translateX(-18px) rotate(-4deg); }
+  40%, 45% { transform: translateX(18px) rotate(4deg); }
+}
+@keyframes hint-left {
+  0%, 25%, 100% { opacity: 0; }
+  10%, 15% { opacity: 1; }
+}
+@keyframes hint-right {
+  0%, 30%, 55%, 100% { opacity: 0; }
+  40%, 45% { opacity: 1; }
+}
+.welcome {
+  position: relative;
+  flex: 1;
+  background: #1c1c1e;
+  border-radius: 38px 38px 0 0;
+  overflow: hidden;
+}
+.welcome-hero {
+  height: 384px;
+  display: grid;
+  place-items: start center;
+  padding-top: 94px;
+  background: linear-gradient(to top, #333, #1c1c1e 64px);
+}
+.welcome-hero img { display: block; }
+.welcome-copy { padding: 24px 16px; }
+.welcome-copy p { margin: 16px 0 0; font-size: 17px; line-height: 20px; letter-spacing: -.41px; }
+.welcome .bottom-actions { position: absolute; inset: auto 16px 40px; padding-top: 0; }
+.welcome .primary { font-weight: 400; letter-spacing: -.41px; }
+.screen:has(> .settings-actions) {
+  --settings-action-gap: 8px;
+  --settings-save-height: 56px;
+  --settings-secondary-height: 44px;
+  --settings-actions-bottom: calc(var(--home-bar-height) + 16px);
+  --settings-footer-height: calc(2 * var(--settings-action-gap) + var(--settings-save-height)
+    + var(--settings-secondary-height) + var(--settings-actions-bottom));
+}
+.settings {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 16px calc(var(--settings-footer-height) + 16px);
+  scroll-padding-block-end: calc(var(--settings-footer-height) + 8px);
+  scrollbar-width: none;
+}
+.settings .screen-title { margin: 0; }
+.settings-description { margin: 16px 0 24px; font-size: 17px; line-height: 20px; letter-spacing: -.41px; }
+.settings-groups { display: grid; gap: 20px; }
+.preference-group { padding: 12px; border-radius: 32px; background: #333; }
+.preference-group-header { padding: 16px 12px; }
+.preference-group-header label { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; cursor: pointer; }
+.preference-group-header label span { font-size: 20px; font-weight: 700; line-height: 24px; letter-spacing: .38px; }
+.preference-group-header input { margin-top: -6px; }
+.preference-group-header p { margin: 8px 0 0; font-size: 17px; line-height: 20px; letter-spacing: -.41px; }
+.preference {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 51px;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  padding: 8px 12px;
+  cursor: pointer;
+  font-size: 17px;
+  line-height: 20px;
+  letter-spacing: -.41px;
+}
+.preference-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #ffffff1a; }
+.preference-icon img { display: block; }
+.preference-icon.muted-mask img { filter: brightness(0) invert(63%); }
+.preference-switch {
+  appearance: none;
+  flex: none;
+  width: 51px;
+  height: 31px;
+  margin: 0;
+  border-radius: 16px;
+  background: #ffffff33;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+.preference-switch::before {
+  content: "";
+  display: block;
+  width: 27px;
+  height: 27px;
+  margin: 2px 0 0 2px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 3px 8px #00000026, 0 3px 1px #0000000f;
+  transition: transform 150ms ease;
+}
+.preference-switch:checked { background: #428bf9; }
+.preference-switch:checked::before { transform: translateX(20px); }
+.bottom-actions.settings-actions {
+  position: absolute;
+  inset: auto 0 0;
+  isolation: isolate;
+  margin: 0;
+  gap: var(--settings-action-gap);
+  padding: var(--settings-action-gap) 16px var(--settings-actions-bottom);
+  pointer-events: none;
+}
+.settings-actions::before {
+  content: "";
+  position: absolute;
+  inset: -52px 0 0;
+  z-index: -1;
+  background: linear-gradient(to bottom, transparent, #0005 22%, #000b 43%, #000f 86%);
+}
+.settings-actions button { pointer-events: auto; }
+.settings-actions .primary { min-height: var(--settings-save-height); }
+.settings-actions :is(.restart-link, .secondary-button) {
+  min-height: var(--settings-secondary-height);
+  padding: 8px 16px;
+}
+.app[data-view="review"] .home, .app[data-view="edit"] .home {
+  position: absolute;
+  bottom: 0;
+  pointer-events: none;
+}
+.bottom-actions { margin-top: auto; display: grid; padding-top: 10px; gap: 8px; }
+.primary, .secondary-button {
+  min-height: 48px;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.primary { min-height: 56px; border-radius: 16px; background: #ffdd2d; color: #242424; font-size: 17px; font-weight: 500; }
+.primary:hover { background: #ffe456; }
+.secondary-button { color: var(--secondary); }
+.secondary-button:hover { background: #18181a; color: var(--text); }
+.restart-link {
+  min-height: 56px;
+  padding: 16px;
+  border-radius: 16px;
+  color: #66a3ff;
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: -.41px;
+}
+.restart-link:hover { background: #ffffff0a; color: #8ebcff; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.nav[data-variant="inbox"] { height: 70px; padding-top: 2px; }
+.nav-settings { margin-left: auto; }
+.nav[data-variant="inbox"] .back-icon { filter: none; }
+
+.dashboard {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  color: #f6f7f8;
+  background: linear-gradient(#000 452px, #f5f5f5 516px, #fff 598px);
+}
+.dashboard img { flex: none; display: block; }
+.dashboard.is-pushed {
+  opacity: 0;
+  animation: dashboard-push 300ms cubic-bezier(.22,.74,.27,1) both;
+  transform-origin: center top;
+}
+@keyframes dashboard-push {
+  from { transform: none; filter: none; opacity: 1; }
+  60% { opacity: 1; }
+  to { transform: translateY(-10px) scale(.96); filter: brightness(.46); opacity: 0; }
+}
+.dashboard-hero { height: 449px; }
+.dashboard-header {
+  height: 60px;
+  padding: 12px 16px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dashboard-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 auto 0 0;
+  white-space: nowrap;
+  font-size: 20px;
+  font-weight: 700;
+}
+.dashboard-icon, .shortcut-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  background: #ffffff1a;
+}
+button.dashboard-icon:hover { background: #ffffff25; }
+.bell-dot { position: absolute; top: 8px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: #f52222; }
+.light-ink { filter: brightness(0) invert(1); }
+.dashboard-search {
+  height: 36px;
+  margin: 8px 16px 0;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  border-radius: 22px;
+  color: #9299a2;
+  background: #ffffff1a;
+  font-size: 17px;
+}
+.dashboard-search img, .dashboard-balance-value img { opacity: .63; }
+.dashboard-balance { margin-top: 43px; text-align: center; }
+.dashboard-balance p { margin: 0; font-size: 20px; font-weight: 700; }
+.dashboard-balance-value {
+  position: relative;
+  width: max-content;
+  margin: 5px auto 0;
+  font-size: 48px;
+  font-weight: 740;
+  line-height: 1.2;
+  letter-spacing: .36px;
+}
+.dashboard-balance-value img { position: absolute; top: 22px; left: calc(100% + 15px); }
+.balance-hint {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  border-radius: 22px;
+  margin-top: 13px;
+  padding: 0 14px 0 16px;
+  background: #1a1a1a;
+  font-size: 15px;
+}
+.balance-hint .hint-tail { position: absolute; left: calc(50% - 15px); top: -11px; }
+.balance-hint img:last-child { opacity: .40; }
+.shortcuts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 28px 16px 0;
+  text-align: center;
+}
+.shortcut { display: grid; justify-items: center; align-content: start; gap: 8px; font-size: 13px; line-height: 16px; }
+.shortcut-icon { width: 56px; height: 56px; }
+.dashboard-card {
+  position: relative;
+  margin-inline: 16px;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #fff;
+  color: #333;
+  box-shadow: 0 6px 34px #0000001f;
+}
+.promo { height: 98px; padding: 16px 20px; }
+.promo h3, .promo p { position: relative; z-index: 1; margin: 0; }
+.promo h3 { font-size: 17px; line-height: 20px; }
+.promo p { margin-top: 7px; font-size: 15px; line-height: 18px; }
+.promo .promo-art { position: absolute; right: 0; bottom: 0; width: 120px; height: 118px; object-fit: cover; object-position: bottom; }
+.promo .promo-close { position: absolute; top: 16px; right: 16px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #0010241f; }
+.operations { margin-top: 20px; min-height: 250px; padding: 16px 20px; }
+.operations-heading, .operations-amounts { display: flex; align-items: center; justify-content: space-between; }
+.operations-heading h3 { margin: 0; font-size: 20px; line-height: 24px; }
+.operations-heading span { color: #428bf9; }
+.operations-amounts { margin-top: 22px; font-size: 17px; }
+.operations-graph { height: 12px; margin: 8px 0 12px; border-radius: 20px; background: linear-gradient(90deg, #428bf9 10px, #17b941 10px); }
+.operation { display: flex; align-items: center; gap: 12px; min-height: 56px; font-size: 15px; }
+.operation img { padding: 8px; border-radius: 50%; background: #e6f4ea; }
+.operation span:last-child { margin-left: auto; }
+.dashboard-tabs {
+  position: absolute;
+  inset: auto 12px 30px;
+  height: 60px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: center;
+  border: 1px solid #fff9;
+  border-radius: 36px;
+  color: #333;
+  background: #ffffffb3;
+  box-shadow: 0 6px 30px #00102418;
+  backdrop-filter: blur(5px);
+}
+.dashboard-tabs span { display: grid; justify-items: center; align-content: center; gap: 3px; font-size: 10px; white-space: nowrap; }
+.dashboard-tabs img { height: auto; }
+.dashboard-tabs span:first-child { color: #428bf9; }
+.dashboard-tabs span:first-child img { filter: invert(55%) sepia(80%) saturate(2609%) hue-rotate(193deg) brightness(101%) contrast(96%); }
+
+.app[data-view="welcome"] {
+  background: var(--sheet-backdrop);
+}
+.app[data-view="welcome"] .status { background: var(--sheet-backdrop); }
+.welcome {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  animation: sheet-push 300ms cubic-bezier(.22,.74,.27,1) both;
+}
+@keyframes sheet-push {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.sheet-close { position: absolute; left: 16px; top: 16px; }
+.inbox {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 16px 15px;
+  scrollbar-width: none;
+}
+.inbox h2 { margin: 12px 0 28px; text-align: center; font-size: 30px; line-height: 36px; letter-spacing: .36px; }
+.inbox section + section { margin-top: 44px; }
+.inbox-cards { display: grid; gap: 16px; }
+.inbox-card { position: relative; display: flex; align-items: flex-start; gap: 18px; padding: 16px 16px 18px 20px; border-radius: 24px; background: #1c1c1e; }
+.inbox-card h3 { position: relative; margin: 0 0 6px; font-size: 17px; font-weight: 650; line-height: 20px; letter-spacing: -.41px; }
+.inbox-card h3::before { content: ""; position: absolute; top: 7px; left: -10px; width: 5px; height: 5px; border-radius: 50%; background: #428bf9; }
+.inbox-card div { flex: 1; }
+.inbox-card p { margin: 0; color: #9299a2; font-size: 15px; line-height: 18px; letter-spacing: -.24px; }
+
+.completion-confetti {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
+}
+.completion-toast {
+  position: absolute;
+  inset-block-start: 46px;
+  inset-inline: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 128px);
+  min-height: 48px;
+  margin-inline: auto;
+  padding: 12px 16px 12px 12px;
+  border-radius: 24px;
+  background: #4d4d4d;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 20px;
+  letter-spacing: -.24px;
+  white-space: nowrap;
+  user-select: none;
+  touch-action: none;
+  translate: 0 var(--toast-offset, 0px);
+  transition: translate 180ms ease-out;
+  animation: completion-toast-enter var(--toast-motion) cubic-bezier(.2, 0, 0, 1) both;
+}
+.completion-toast img { display: block; flex-shrink: 0; pointer-events: none; }
+.completion-toast.is-dragging { transition: none; }
+.app[data-view="deck"]:has(> .completion-toast:not(.leaving)) .progress { opacity: 0; }
+.completion-toast.leaving {
+  animation-name: completion-toast-exit;
+  transition-duration: var(--toast-motion);
+  pointer-events: none;
+}
+@keyframes completion-toast-enter {
+  from { opacity: 0; transform: translateY(-12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes completion-toast-exit {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-8px); }
+}
+.demo {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  min-height: 100svh;
+}
+.demo-menu-slot {
+  display: grid;
+  border-inline-end: 1px solid #ffffff0f;
+}
+.demo-sidebar {
+  padding: 16px;
+  color: var(--text);
+  background: #1c1c1e;
+}
+.demo-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 148px;
+  height: 56px;
+  margin-bottom: 32px;
+  border-radius: 1000px;
+  background: #ffffff0d;
+}
+.demo-brand img { display: block; }
+.demo-brand-wordmark { filter: brightness(0) invert(1); }
+.demo-links { display: grid; gap: 4px; }
+.demo-link {
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px;
+  border-radius: 32px;
+  text-align: start;
+  font-size: 15px;
+  line-height: 20px;
+}
+.demo-link.demo-subitem { padding-inline-start: 64px; }
+.demo-link:hover, .demo-variant:hover { background: #ffffff0d; }
+.demo-link[aria-pressed="true"], .demo-variant[aria-pressed="true"] { background: #ffffff19; }
+.demo-home-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 20% 5%, #e4d7c1, #cdb191 53%, #b58b60);
+}
+.demo-home-icon img { display: block; }
+.demo-menu-toggle { display: none; }
+.demo-variants { display: grid; gap: 4px; padding: 2px 0 2px 56px; }
+.demo-variant {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  color: var(--secondary);
+  text-align: start;
+  font-size: 13px;
+}
+.demo-variant[aria-pressed="true"], .demo-variant:hover { color: var(--text); }
+@media (max-width: 920px), (max-width: 1000px) and (hover: none) and (pointer: coarse) {
+  .demo { display: block; }
+  .demo-menu-slot, .demo-brand { display: none; }
+  .demo-menu-toggle {
+    position: absolute;
+    inset: 8px auto auto 12px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid #ffffff25;
+    border-radius: 12px;
+    background: #ffffff08;
+    color: #d3d5d9;
+  }
+  .demo-menu-sheet {
+    position: fixed;
+    inset: auto 0 0;
+    width: min(100%, 480px);
+    max-width: none;
+    max-height: calc(100dvh - max(16px, env(safe-area-inset-top)));
+    margin: 0 auto;
+    padding: 0;
+    border: 0;
+    border-radius: 32px 32px 0 0;
+    background: #1c1c1e;
+    color: var(--text);
+    overscroll-behavior: contain;
+  }
+  .demo-menu-sheet[open] { animation: sheet-push 300ms cubic-bezier(.22,.74,.27,1) both; }
+  .demo-menu-sheet::backdrop {
+    background: #0009;
+    animation: demo-backdrop-enter 300ms ease-out both;
+  }
+  .demo-menu-close { margin: 16px 16px 0; }
+  .demo-menu-sheet .demo-sidebar {
+    padding-block-end: max(24px, calc(env(safe-area-inset-bottom) + 12px));
+  }
+  .demo-menu-sheet .demo-variant { min-height: 44px; }
+}
+@keyframes demo-backdrop-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (display-mode: standalone) and (max-width: 920px) {
+  :root { background: #000; }
+  .stage {
+    --frame-width: 375px;
+    --frame-height: 812px;
+    padding: calc(env(safe-area-inset-top) + 60px) 0 max(env(safe-area-inset-bottom), 8px);
+  }
+  .phone { padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .app { border-radius: 0; }
+  .demo-menu-toggle, .reset-first-visit { top: calc(env(safe-area-inset-top) + 8px); }
+}
+@media (max-width: 1000px) and (hover: none) and (pointer: coarse) {
+  :root { background: #000; }
+  .demo { min-height: 100dvh; }
+  .stage {
+    height: 100dvh;
+    background: #000;
+    padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+  .phone-slot, .phone, .app { width: 100%; height: 100%; }
+  .phone {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    transform: none;
+  }
+  .app {
+    --status-bar-height: calc(env(safe-area-inset-top) + 56px);
+    --home-bar-height: env(safe-area-inset-bottom);
+    border-radius: 0;
+  }
+  .status, .home { padding: 0; }
+  .status :is(.status-time, .status-levels), .home img, .home::after { display: none; }
+  .demo-menu-toggle, .reset-first-visit {
+    top: calc(env(safe-area-inset-top) + 6px);
+    z-index: 1;
+    background: #1c1c1e;
+  }
+  .demo-menu-toggle { left: calc(env(safe-area-inset-left) + 12px); }
+  .reset-first-visit { right: calc(env(safe-area-inset-right) + 12px); }
+  .welcome {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .welcome-hero {
+    flex: none;
+    height: clamp(150px, 46dvh, 384px);
+    place-items: center;
+    padding: 24px 0 0;
+  }
+  .welcome-hero img { width: min(220px, 31dvh); height: auto; }
+  .welcome .bottom-actions {
+    position: static;
+    margin: auto 16px 0;
+    padding-block-end: 24px;
+  }
+  .deck { overflow-y: auto; }
+  .deck-play { grid-template-rows: minmax(12px, 3fr) auto minmax(12px, 2fr); }
+  .deck-actions {
+    flex: none;
+    position: static;
+    margin: 0 -8px 12px;
+  }
+  .app .completion-toast {
+    inset-block-start: var(--status-bar-height);
+    max-width: calc(100% - 32px);
+  }
+  .inbox.transactions { padding-block-start: calc(var(--status-bar-height) + 78px); }
+  .transactions-content { min-height: calc(100dvh - var(--status-bar-height) - 120px); }
+  .empty-state { padding-block-end: min(144px, 14dvh); }
+}
+:root[data-home-screen] .app {
+  --status-bar-height: env(safe-area-inset-top);
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+:root[data-home-screen] .stage:not([data-demo-controls]) :is(.demo-menu-toggle, .reset-first-visit) {
+  display: none;
+}
+
+.notice-copy, .notice .avatar {
+  transition: opacity var(--card-settle), filter var(--card-settle);
+}
+.notice[data-depth="1"] :is(.notice-copy, .avatar) { opacity: .38; filter: blur(1.15px); }
+.notice[data-depth="2"] :is(.notice-copy, .avatar) { opacity: .18; filter: blur(1.5px); }
+
+.nav-action { grid-area: 1 / 3; justify-self: end; margin-inline-end: 54px; }
+.nav-action img { display: block; filter: brightness(0) invert(1); }
+.app[data-view="transactions"] .status { background: transparent; }
+.app[data-view="transactions"] .nav {
+  position: absolute;
+  z-index: 4;
+  inset: 0 0 auto;
+}
+.app[data-view="transactions"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  height: 152px;
+  background: linear-gradient(180deg, #08080ad9 0%, #10101496 54%, #10101444 82%, transparent);
+  -webkit-backdrop-filter: blur(17px) saturate(1.2);
+  backdrop-filter: blur(17px) saturate(1.2);
+  mask-image: linear-gradient(to bottom, #000 36%, #000c 62%, transparent 100%);
+  opacity: 0;
+  pointer-events: none;
+}
+.app[data-view="transactions"][data-compact="true"]::before { opacity: 1; }
+.app[data-view="transactions"] .home {
+  position: absolute;
+  z-index: 5;
+  inset-block-end: 0;
+  pointer-events: none;
+}
+.inbox.transactions {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  margin-block-start: calc(-1 * var(--status-bar-height));
+  padding: 126px 16px 94px;
+}
+.transactions-footer {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  place-items: center;
+  height: 119px;
+  background: linear-gradient(transparent, #0009 74%, #000);
+  pointer-events: none;
+}
+.transactions-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 169px;
+  height: 44px;
+  padding: 10px;
+  border-radius: 1000px;
+  background: #333;
+  color: var(--text);
+  font-size: 15px;
+  pointer-events: auto;
+  animation: transaction-action-enter 300ms cubic-bezier(.22,.74,.27,1) both;
+}
+@keyframes transaction-action-enter {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+.transactions-action img { display: block; filter: brightness(0) invert(1); }
+.operations-page {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 8px 16px 28px;
+  scrollbar-width: none;
+}
+.operations-page .screen-title { margin: 0 0 16px; }
+.operations-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+.operations-filter-wrap { position: relative; }
+.operations-filter-wrap::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 5px) 15px auto auto;
+  width: 7px;
+  height: 7px;
+  border: solid var(--secondary);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.operations-filter {
+  appearance: none;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 30px 0 12px;
+  border: 1px solid #ffffff18;
+  border-radius: 12px;
+  background: #1c1c1e;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+}
+.operations-filter:focus-visible { outline: 2px solid #a7c5ff; outline-offset: 2px; }
+.operations-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 24px;
+  padding: 14px;
+  border-radius: 20px;
+  background: #17202e;
+}
+.operations-summary dt { margin-bottom: 6px; color: #b7c2d3; font-size: 14px; }
+.operations-summary dd { margin: 0; font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.operations-group { margin: 0 0 20px; }
+.operations-group h3 { margin: 0 0 8px; font-size: 18px; }
+.operations-group ul { margin: 0; padding: 0; list-style: none; }
+.operation-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #ffffff12;
+}
+.operation-row-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: #223044;
+}
+.operation-row-icon img { display: block; max-width: 24px; max-height: 24px; }
+.operation-row strong { display: block; font-size: 16px; font-weight: 650; }
+.operation-row small { display: block; margin-top: 3px; color: var(--secondary); font-size: 14px; }
+.operation-amount { white-space: nowrap; text-align: end; font-variant-numeric: tabular-nums; }
+.operation-amount.income { color: #7ed7a7; }
+.operations-empty { color: var(--secondary); font-size: 16px; }
+.empty-state {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  padding: 0 16px 144px;
+  text-align: center;
+}
+.empty-bell {
+  position: relative;
+  display: block;
+  width: 128px;
+  height: 128px;
+  margin: 0 auto 24px;
+  padding: 0;
+  border-radius: 24px;
+  isolation: isolate;
+}
+.empty-bell img { position: absolute; display: block; pointer-events: none; }
+.empty-bell-sleep { inset: 8.08px auto auto 14.89px; }
+.empty-bell-zzz {
+  inset: -21.38px auto auto 84.95px;
+  animation: empty-bell-sleep 2.8s ease-in-out infinite;
+}
+.empty-bell-awake { inset: -31.44px auto auto -35.87px; }
+.empty-bell-strike {
+  inset: -43.94px auto auto -48.2px;
+  transform-origin: 113.44px 112.34px;
+  opacity: 0;
+}
+.empty-bell-vibration { inset: 22.44px auto auto 3.16px; }
+.empty-bell-sparkles { inset: 101.53px auto auto 35.19px; }
+.empty-bell-effect { opacity: 0; }
+.empty-bell.is-ringing .empty-bell-awake { animation: empty-bell-rest 740ms linear; }
+.empty-bell.is-ringing .empty-bell-strike { animation: empty-bell-ring 740ms ease-in-out; }
+.empty-bell.is-ringing .empty-bell-effect { animation: empty-bell-effect 500ms ease-out; }
+@keyframes empty-bell-sleep {
+  0%, 100% { opacity: .76; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-4px); }
+}
+@keyframes empty-bell-rest {
+  0%, 90% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes empty-bell-ring {
+  0% { opacity: 1; transform: rotate(-15deg); }
+  20% { transform: rotate(15deg); }
+  40% { transform: rotate(-11deg); }
+  60% { transform: rotate(8deg); }
+  80% { transform: rotate(-4deg); }
+  90% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(0); }
+}
+@keyframes empty-bell-effect {
+  0% { opacity: 1; }
+  40% { opacity: .7; }
+  100% { opacity: 0; }
+}
+.empty-state-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 20px;
+  letter-spacing: -.41px;
+}
+.empty-state-prompt {
+  display: grid;
+  place-items: center;
+  min-height: 38px;
+  margin-top: 6px;
+}
+.empty-state-description {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 15px;
+  line-height: 20px;
+  letter-spacing: -.24px;
+}
+.empty-state-offer {
+  min-height: 30px;
+  padding: 4px 11px;
+  border-radius: 20px;
+  background: #1c1c1e;
+  color: #66a3ff;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 18px;
+}
+.empty-state-offer:hover { background: #2a2a2c; }
+.empty-destination {
+  flex: 1;
+  min-height: 0;
+  padding: 8px 16px 24px;
+  overflow: auto;
+}
+.empty-destination h2 { margin: 0 0 20px; font-size: 17px; line-height: 24px; text-align: center; }
+.empty-destination-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+}
+.empty-destination-row span {
+  width: 160px;
+  height: 14px;
+  border-radius: 4px;
+  background: #1c1c1e;
+  animation: empty-destination-loading 1s ease-in-out infinite alternate;
+}
+.empty-destination-row span:first-child { width: 40px; height: 40px; border-radius: 50%; }
+@keyframes empty-destination-loading {
+  to { background: #303033; }
+}
+.empty-concept {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.empty-concept .inbox { overflow: visible; }
+.empty-placeholder {
+  position: absolute;
+  inset: 328px 16px auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  height: 102px;
+}
+.empty-placeholder span { border-radius: 24px; background: #1c1c1e; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation: none !important; }
+  .demo-menu-sheet::backdrop { animation: none; }
+}
+</style>
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Демо ЦУ">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<link rel="icon" href="./icon-192.png">
+</head>
+<body>
+<svg class="sr-only" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="calendar" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 10h16m-11 5h2"/></symbol>
+  <symbol id="spark" viewBox="0 0 24 24"><path d="m12 2 2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4L12 2Z"/></symbol>
+  <symbol id="tag" viewBox="0 0 24 24"><path d="M4 4h7l9 9-7 7-9-9V4Zm4 4h.01"/></symbol>
+</svg>
+<main class="demo">
+  <div class="demo-menu-slot">
+  <aside class="demo-sidebar" id="demo-menu" aria-label="Сценарии стенда" data-node-id="14947:299313">
+    <div class="demo-brand"><img src="assets/demo-brand-shield.svg" alt="Т"><img class="demo-brand-wordmark" src="assets/demo-brand-wordmark.svg" alt="Бизнес"></div>
+    <div class="demo-links">
+      <button type="button" class="demo-link" data-scenario="onboarding" aria-pressed="true">
+        <span class="demo-home-icon"><img class="light-ink" src="assets/demo-menu-home.svg" alt=""></span>
+        Онбординг в ЦУ
+      </button>
+      <button type="button" class="demo-link demo-subitem" data-scenario="transactions" aria-pressed="false">Транзакционка</button>
+      <button type="button" class="demo-link demo-subitem" data-scenario="empty" aria-pressed="false">Empty State</button>
+      <div class="demo-variants" hidden>
+        <button type="button" class="demo-variant" data-empty-variant="empty" aria-pressed="true">Пустой экран</button>
+        <button type="button" class="demo-variant" data-empty-variant="cross-sell" aria-pressed="false">Корзина допродаж</button>
+      </div>
+    </div>
+  </aside>
+  </div>
+  <div class="stage">
+  <button type="button" class="demo-menu-toggle" aria-label="Меню стенда" aria-controls="demo-menu-sheet" aria-haspopup="dialog" aria-expanded="false">
+    <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 6h14M5 12h14M5 18h14"/></svg>
+  </button>
+  <button type="button" class="reset-first-visit">Сбросить первый вход</button>
+  <div class="phone-slot">
+    <div class="phone">
+      <section class="app" aria-label="Мобильный прототип">
+        <div class="status" aria-hidden="true" data-node-id="I14931:133454;1:13148">
+          <span class="status-time">9:41</span>
+          <div class="status-levels">
+            <img src="assets/inbox-cellular.svg" alt="">
+            <img src="assets/inbox-wifi.svg" alt="">
+            <img src="assets/inbox-battery.svg" alt="">
+          </div>
+        </div>
+        <div class="app-page">
+          <nav class="nav" aria-label="Навигация онбординга">
+            <button type="button" class="nav-back" aria-label="Назад"><img class="back-icon" src="assets/nav-back.svg" alt=""></button>
+            <div class="progress" role="progressbar" aria-label="Пример уведомления" hidden>
+              <span class="progress-track" aria-hidden="true"><span class="progress-fill"></span></span>
+              <span class="progress-count" aria-hidden="true" dir="ltr"></span>
+            </div>
+            <button type="button" class="nav-back nav-action" aria-label="Транзакции" hidden><img src="assets/ruble.svg" alt=""></button>
+            <button type="button" class="nav-back nav-settings" aria-label="Настройки уведомлений" hidden><img src="assets/inbox-settings.svg" alt=""></button>
+          </nav>
+          <div class="screen" id="screen">
+            <div role="status" style="margin:auto; padding:24px; text-align:center; color:white">
+              <p>Открываем центр уведомлений…</p>
+              <a href="./" style="color:inherit">Загрузить заново</a>
+            </div>
+          </div>
+        </div>
+        <div class="home" aria-hidden="true" data-node-id="14895:287713"><img src="assets/home-bottom.png" alt=""></div>
+      </section>
+      <div class="sr-only" id="announcement" role="status" aria-live="polite"></div>
+    </div>
+  </div>
+  </div>
+  <dialog class="demo-menu-sheet" id="demo-menu-sheet" aria-label="Меню стенда">
+    <button type="button" class="nav-back demo-menu-close" aria-label="Закрыть меню" autofocus><img class="back-icon" src="assets/intro-close.svg" alt=""></button>
+  </dialog>
+</main>
+<script>
+const examples = [
+  {
+    id: 'meeting', type: 'Важные уведомления', title: 'Информация о встрече',
+    text: 'Сегодня с 12:00 до 14:00 к вам приедет Евгений. Не забудьте паспорт', icon: 'box',
+  },
+  {
+    id: 'operations', type: 'Поступление средств', title: 'Деньги поступили',
+    text: '25 000 ₽ зачислены на расчётный счёт.', icon: 'ruble',
+  },
+  {
+    id: 'reminders', type: 'Списание средств', title: 'Завтра платёж',
+    text: '28 декабря спишем 12 400 ₽ по графику платежей.', icon: 'calendar',
+  },
+  {
+    id: 'accounting', type: 'Бухгалтерия', title: 'Выписка для бухгалтерии',
+    text: 'Выписка за месяц готова. Её можно скачать со страницы счёта.', icon: 'spark',
+  },
+  {
+    id: 'fuel', type: 'Топливо', title: 'Скидка на топливо',
+    text: 'Партнёр сервиса даёт 20% на первую заправку.', icon: 'tag',
+  },
+];
+const preferenceGroups = [
+  {
+    id: 'company', title: 'По событиям компании',
+    options: [
+      ['reminders', 'Списание средств', 'debit', true],
+      ['operations', 'Поступление средств', 'income', true],
+      ['accountHold', 'Приостановление операций и аресты', 'lock'],
+      ['accounting', 'Бухгалтерия', 'accounting'],
+      ['critical', 'Критичные уведомления', 'critical'],
+      ['currency', 'Валютный контроль', 'currency', true],
+    ],
+  },
+  {
+    id: 'personal', title: 'Личные уведомления',
+    options: [
+      ['cardPurchases', 'Покупки по карте', 'card'],
+      ['personalDebit', 'Списание средств', 'debit', true],
+      ['trafficFines', 'Штрафы ГИБДД', 'fines', true],
+      ['invoices', 'Выставление счетов', 'invoice'],
+      ['meeting', 'Важные уведомления', 'important'],
+      ['fuel', 'Топливо', 'fuel'],
+    ],
+  },
+];
+const preferenceNames = preferenceGroups.flatMap(({options}) => options.map(([name]) => name));
+const emptyPreferences = Object.fromEntries(preferenceNames.map(name => [name, false]));
+const defaultPreferences = Object.fromEntries(preferenceNames.map(name => [name, true]));
+const storageKey = 'notification-center-onboarding-demo-v1';
+const firstVisitKey = 'notification-center-first-visit-v1';
+const emptyOffers = [
+  { heading: 'Сгонять в Калининград?', action: 'Найти билеты', destination: 'Билеты в Калининград', nodeId: '14961:317073' },
+  { heading: 'Придумать планы на вечер?', action: 'Глянуть афишу', destination: 'Афиша', nodeId: '14961:317078' },
+];
+const stage = document.querySelector('.stage');
+const demoMenuSlot = document.querySelector('.demo-menu-slot');
+const demoMenu = document.querySelector('.demo-sidebar');
+const menuSheet = document.querySelector('.demo-menu-sheet');
+const menuToggle = document.querySelector('.demo-menu-toggle');
+const fullscreenPhoneQuery = '(max-width: 1000px) and (hover: none) and (pointer: coarse)';
+const fullscreenPhone = matchMedia(fullscreenPhoneQuery);
+const mobileMenu = matchMedia(`(max-width: 920px), ${fullscreenPhoneQuery}`);
+const standaloneMode = matchMedia('(display-mode: standalone)');
+const phone = document.querySelector('.phone');
+const resetButton = document.querySelector('.reset-first-visit');
+const app = document.querySelector('.app');
+const appPage = app.querySelector('.app-page');
+const nav = document.querySelector('.nav');
+const home = document.querySelector('.home');
+const screen = document.querySelector('#screen');
+const back = nav.querySelector('.nav-back');
+const progress = document.querySelector('.progress');
+const progressFill = progress.querySelector('.progress-fill');
+const progressCount = progress.querySelector('.progress-count');
+progress.setAttribute('aria-valuemin', '1');
+progress.setAttribute('aria-valuemax', examples.length);
+const settingsButton = nav.querySelector('[aria-label="Настройки уведомлений"]');
+const compactAction = nav.querySelector('.nav-action');
+const statusBar = document.querySelector('.status');
+const announcement = document.querySelector('#announcement');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let saved = readSaved();
+let visitedInbox = readFirstVisit();
+let view = 'main';
+let scenario = 'onboarding';
+let emptyVariant = 'empty';
+let emptyOfferIndex = -1;
+let emptySleepTimer;
+let settingsOrigin = 'inbox';
+let transactionsScrollTop = 0;
+let draft = {};
+let reviewChanges = {};
+let editing = null;
+let index = 0;
+let moving = false;
+let swipeTimer;
+let pendingDeckAction;
+let screenPush;
+let hintPending = false;
+let hasSwipedInRun = false;
+let hasSavedSelection = false;
+let gesture = null;
+let frameScale = 1;
+let demoControlsTimer;
+let demoPressTimer;
+let demoPress;
+let suppressDemoPressClick = false;
+
+function fitFrame() {
+  if (fullscreenPhone.matches) {
+    frameScale = 1;
+    stage.style.removeProperty('--frame-scale');
+    return;
+  }
+  const padding = getComputedStyle(stage);
+  const availableWidth = stage.clientWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight);
+  const availableHeight = stage.clientHeight - parseFloat(padding.paddingTop) - parseFloat(padding.paddingBottom);
+  frameScale = Math.min(1, availableWidth / phone.offsetWidth, availableHeight / phone.offsetHeight);
+  stage.style.setProperty('--frame-scale', frameScale);
+}
+
+new ResizeObserver(fitFrame).observe(stage);
+fullscreenPhone.addEventListener('change', fitFrame);
+fitFrame();
+
+function readFirstVisit() {
+  try {
+    return localStorage.getItem(firstVisitKey) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function readSaved() {
+  try {
+    const data = JSON.parse(localStorage.getItem(storageKey));
+    if (data && preferenceNames.some(name => typeof data[name] === 'boolean')) {
+      const knownChoices = Object.fromEntries(Object.entries(data).filter(([, value]) => typeof value === 'boolean'));
+      return { ...emptyPreferences, ...knownChoices };
+    }
+  } catch {
+    // The stand can still keep preferences for the current page.
+  }
+  return null;
+}
+
+function icon(name, size = 18) {
+  return `<svg aria-hidden="true" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><use href="#${name}"/></svg>`;
+}
+
+function cardIcon(example) {
+  if (example.icon === 'box') return '<img src="assets/box.svg" alt="" draggable="false">';
+  if (example.icon === 'ruble') return '<img src="assets/ruble.svg" alt="" draggable="false">';
+  return icon(example.icon, 19);
+}
+
+function dashboardMarkup(behindSheet = false) {
+  const tabs = [
+    ['tab-main.svg', 'Главная'], ['tab-payments.svg', 'Платежи'],
+    ['tab-services.svg', 'Сервисы'], ['tab-chat.svg', 'Чат'], ['tab-company.svg', 'Компания'],
+  ];
+  const shortcuts = [
+    ['action-doc.svg', 'Создать<br>выписку'], ['action-upload.svg', 'Загрузить<br>реестр плате'],
+    ['action-wallet.svg', 'Создать<br>платеж'], ['action-more.svg', 'Все<br>действия'],
+  ];
+  return `<div class="dashboard${behindSheet ? ' is-pushed' : ''}" ${behindSheet ? 'inert aria-hidden="true"' : ''} data-node-id="14929:131199">
+    <div class="dashboard-hero">
+      <div class="dashboard-header">
+        <h2 class="dashboard-name" tabindex="-1">ИП Лукьянюк Н. <img class="light-ink" src="assets/account-sort.svg" alt=""></h2>
+        <span class="dashboard-icon"><img src="assets/main-gift.svg" alt=""></span>
+        <button type="button" class="dashboard-icon" data-action="notifications" aria-label="Центр уведомлений">
+          <img src="assets/main-bell.svg" alt="">
+          ${visitedInbox || scenario === 'empty' ? '' : '<span class="bell-dot" aria-hidden="true"></span>'}
+        </button>
+      </div>
+      <div class="dashboard-search"><img class="light-ink" src="assets/main-search.svg" alt="">Поиск</div>
+      <div class="dashboard-balance">
+        <p>Денег всего</p>
+        <div class="dashboard-balance-value">796 679 ₽ <img class="light-ink" src="assets/balance-chevron.svg" alt=""></div>
+        <div class="balance-hint">
+          <img class="hint-tail" src="assets/balance-tail.svg" alt="">
+          + 100 000 ₽ с овердрафтом
+          <img class="light-ink" src="assets/balance-close.svg" alt="">
+        </div>
+      </div>
+      <div class="shortcuts">
+        ${shortcuts.map(([file, label]) => `<span class="shortcut"><span class="shortcut-icon"><img class="light-ink" src="assets/${file}" alt=""></span><span>${label}</span></span>`).join('')}
+      </div>
+    </div>
+    <div class="dashboard-card promo">
+      <img class="promo-art" src="assets/main-installments.png" alt="">
+      <h3>Продавайте в рассрочку</h3>
+      <p>Чтобы увеличить средний<br>чек и обороты</p>
+      <span class="promo-close"><img class="light-ink" src="assets/promo-close.svg" alt=""></span>
+    </div>
+    <div class="dashboard-card operations">
+      <div class="operations-heading"><h3>Операции</h3><span>Все</span></div>
+      <div class="operations-amounts"><span>−18 866 ₽</span><span>+164 339 ₽</span></div>
+      <div class="operations-graph" aria-hidden="true"></div>
+      <div class="operation"><img src="assets/main-briefcase.svg" alt=""><span>ИП Кирюхин Игорь</span><span>+35 000 ₽</span></div>
+      <div class="operation"><img src="assets/main-briefcase.svg" alt=""><span>ИП Анкудиновский</span><span>−5 000 ₽</span></div>
+    </div>
+    <div class="dashboard-tabs">${tabs.map(([file, label]) => `<span><img src="assets/${file}" alt="">${label}</span>`).join('')}</div>
+  </div>`;
+}
+
+const loanPayment = ['Платеж по кредиту', 'Списано 328303.65 рублей', 'inbox-wallet.svg'];
+const paymentInformation = ['Информация по платежу', 'Списан платеж по кредитной линии: 17007', 'inbox-wallet.svg'];
+
+function inboxCard([title, text, file]) {
+  return `<article class="inbox-card">
+    <div><h3>${title}</h3><p>${text}</p></div>
+    <span class="avatar"><img src="assets/${file}" alt=""></span>
+  </article>`;
+}
+
+const operationGroups = [
+  { id: 'today', title: 'Сегодня', rows: [
+    { title: 'Кофейня «Утро»', category: 'Кафе', amount: -320 },
+    { title: 'Поставка оборудования', category: 'Поступления', amount: 25000 },
+    { title: 'Бумага и канцтовары', category: 'Покупки', amount: -1850 },
+  ] },
+  { id: 'yesterday', title: 'Вчера', rows: [
+    { title: 'Сервис доставки', category: 'Услуги', amount: -690 },
+    { title: 'Оплата по счёту', category: 'Поступления', amount: 17400 },
+    { title: 'Обед с командой', category: 'Кафе', amount: -2460 },
+  ] },
+  { id: 'earlier', title: 'Ранее', rows: [
+    { title: 'Инструменты для офиса', category: 'Покупки', amount: -4200 },
+    { title: 'Обслуживание сайта', category: 'Услуги', amount: -2900 },
+  ] },
+];
+const operationCategories = {
+  'Кафе': 'inbox-wallet.svg',
+  'Поступления': 'action-wallet.svg',
+  'Покупки': 'inbox-box.svg',
+  'Услуги': 'action-doc.svg',
+};
+const operationCurrency = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 });
+
+function operationResults(period, category) {
+  const groups = operationGroups
+    .filter(group => period === 'all' || group.id === period)
+    .map(group => ({ ...group, rows: group.rows.filter(row => category === 'all' || row.category === category) }))
+    .filter(group => group.rows.length);
+  const amounts = groups.flatMap(group => group.rows.map(row => row.amount));
+  const spent = amounts.reduce((total, amount) => total + Math.max(0, -amount), 0);
+  const received = amounts.reduce((total, amount) => total + Math.max(0, amount), 0);
+  return `<dl class="operations-summary">
+    <div><dt>Списания</dt><dd>${operationCurrency.format(spent)}</dd></div>
+    <div><dt>Поступления</dt><dd>${operationCurrency.format(received)}</dd></div>
+  </dl>
+  ${groups.length ? groups.map(group => `<section class="operations-group">
+    <h3>${group.title}</h3>
+    <ul>${group.rows.map(row => `<li class="operation-row">
+      <span class="operation-row-icon"><img class="light-ink" src="assets/${operationCategories[row.category]}" alt=""></span>
+      <span><strong>${row.title}</strong><small>${row.category}</small></span>
+      <strong class="operation-amount${row.amount > 0 ? ' income' : ''}">${row.amount > 0 ? '+' : '−'}${operationCurrency.format(Math.abs(row.amount))}</strong>
+    </li>`).join('')}</ul>
+  </section>`).join('') : '<p class="operations-empty">За этот период операций в выбранной категории нет</p>'}`;
+}
+
+function operationsMarkup() {
+  return `<section class="operations-page" aria-labelledby="operations-title">
+    <h2 class="screen-title" id="operations-title" tabindex="-1">Операции</h2>
+    <div class="operations-filters">
+      <div class="operations-filter-wrap"><select class="operations-filter" name="period" aria-label="Период">
+        <option value="all">Все даты</option>
+        ${operationGroups.map(group => `<option value="${group.id}">${group.title}</option>`).join('')}
+      </select></div>
+      <div class="operations-filter-wrap"><select class="operations-filter" name="category" aria-label="Категория">
+        <option value="all">Все категории</option>
+        ${Object.keys(operationCategories).map(category => `<option>${category}</option>`).join('')}
+      </select></div>
+    </div>
+    <div class="operations-results" aria-live="polite">${operationResults('all', 'all')}</div>
+  </section>`;
+}
+
+function emptyMarkup() {
+  if (emptyVariant === 'cross-sell') {
+    return `<div class="empty-concept cross-sell" data-node-id="14945:134477">
+      <div class="inbox">
+      <h2 tabindex="-1">Важное</h2>
+      <div class="inbox-cards">${[loanPayment, paymentInformation].map(inboxCard).join('')}</div>
+      </div>
+      <div class="empty-placeholder" aria-hidden="true"><span></span><span></span></div>
+    </div>`;
+  }
+  return `<section class="empty-state" aria-labelledby="empty-state-title" data-node-id="14961:317083">
+    <div>
+      <button class="empty-bell" type="button" data-action="empty-bell" aria-label="Разбудить колокольчик">
+        <span class="empty-bell-sleeping" aria-hidden="true">
+          <img class="empty-bell-zzz" src="assets/empty-bell-zzz.svg" alt="">
+          <img class="empty-bell-sleep" src="assets/empty-bell-sleep.svg" alt="">
+        </span>
+        <span class="empty-bell-active" aria-hidden="true" hidden>
+          <img class="empty-bell-vibration empty-bell-effect" src="assets/empty-bell-vibration.svg" alt="">
+          <img class="empty-bell-sparkles empty-bell-effect" src="assets/empty-bell-sparkles.svg" alt="">
+          <img class="empty-bell-strike" src="assets/empty-bell-strike.svg" alt="">
+          <img class="empty-bell-awake" src="assets/empty-bell-awake.svg" alt="">
+        </span>
+      </button>
+      <div class="empty-state-copy" aria-live="polite">
+        <h2 class="empty-state-title" id="empty-state-title" tabindex="-1">Пока тут тихо</h2>
+        <div class="empty-state-prompt">
+          <p class="empty-state-description">Есть время заняться чем-то еще</p>
+          <button class="empty-state-offer" type="button" data-action="empty-offer" hidden></button>
+        </div>
+      </div>
+    </div>
+  </section>`;
+}
+
+function updateEmptyState(ring = false) {
+  const state = screen.querySelector('.empty-state');
+  if (!state) return;
+  const offer = emptyOffers[emptyOfferIndex];
+  const bell = state.querySelector('.empty-bell');
+  const offerButton = state.querySelector('.empty-state-offer');
+  if (!offer && document.activeElement === offerButton) bell.focus({preventScroll: true});
+  state.dataset.nodeId = offer?.nodeId ?? '14961:317083';
+  bell.setAttribute('aria-label', offer ? 'Показать другое предложение' : 'Разбудить колокольчик');
+  state.querySelector('.empty-bell-sleeping').hidden = Boolean(offer);
+  state.querySelector('.empty-bell-active').hidden = !offer;
+  state.querySelector('.empty-state-title').textContent = offer?.heading ?? 'Пока тут тихо';
+  state.querySelector('.empty-state-description').hidden = Boolean(offer);
+  offerButton.textContent = offer?.action ?? '';
+  offerButton.hidden = !offer;
+  bell.classList.remove('is-ringing');
+  window.clearTimeout(emptySleepTimer);
+  if (!offer) return;
+
+  if (ring && !reducedMotion.matches) {
+    void bell.offsetWidth;
+    bell.classList.add('is-ringing');
+    const copy = state.querySelector('.empty-state-copy');
+    for (const animation of copy.getAnimations()) animation.cancel();
+    copy.animate([{opacity: .45, transform: 'translateY(3px) scale(.98)'}, {opacity: 1, transform: 'none'}], {
+      duration: 280, easing: 'cubic-bezier(.35,1.3,.25,1)',
+    });
+  }
+  emptySleepTimer = window.setTimeout(() => {
+    emptyOfferIndex = -1;
+    updateEmptyState();
+  }, 6000);
+}
+
+function emptyDestinationMarkup() {
+  const skeletonRows = '<div class="empty-destination-row"><span></span><span></span></div>'.repeat(5);
+  return `<section class="empty-destination" aria-labelledby="empty-destination-title" data-node-id="14961:317071">
+    <h2 id="empty-destination-title" tabindex="-1">${emptyOffers[emptyOfferIndex].destination}</h2>
+    <div aria-hidden="true">${skeletonRows}</div>
+    <span class="sr-only" role="status">Загрузка предложений</span>
+  </section>`;
+}
+
+function setTransactionsCompact(compact) {
+  const footer = screen.querySelector('.transactions-footer');
+  const lowerAction = footer.querySelector('.transactions-action');
+  const activeAction = compact ? lowerAction : compactAction;
+  const moveFocus = document.activeElement === activeAction;
+  app.dataset.compact = String(compact);
+  compactAction.hidden = !compact;
+  footer.hidden = compact;
+  if (moveFocus) (compact ? compactAction : lowerAction).focus({preventScroll: true});
+}
+
+function openOperations() {
+  transactionsScrollTop = screen.querySelector('.transactions').scrollTop;
+  pushScreen('operations');
+}
+
+screen.addEventListener('scroll', event => {
+  if (view === 'transactions' && event.target.matches('.transactions')) {
+    const wasCompact = app.dataset.compact === 'true';
+    const compact = event.target.scrollTop > 1;
+    if (wasCompact !== compact) setTransactionsCompact(compact);
+  }
+}, true);
+
+function inboxMarkup(withTransactions = false) {
+  const groups = [
+    ['Важное', [
+      loanPayment,
+      paymentInformation,
+    ]],
+    ['Полезное', [
+      ['Ответьте покупателям', 'У вас есть непрочитанные отзывы на Wildberries — нейросеть в Селлере поможет ответить в пару кликов.', 'inbox-diamond.svg'],
+      [examples[0].title, examples[0].text, 'inbox-box.svg'],
+    ]],
+  ];
+  const cards = groups.map(([title, entries]) => `<section>
+      <h2 tabindex="-1">${title}</h2>
+      <div class="inbox-cards">${entries.map(inboxCard).join('')}</div>
+    </section>`).join('');
+  return `<div class="inbox${withTransactions ? ' transactions' : ''}" data-node-id="14929:132433">
+    ${withTransactions ? `<div class="transactions-content">${cards}</div>` : cards}
+  </div>${withTransactions ? `<div class="transactions-footer">
+    <button class="transactions-action" type="button" data-action="open-operations">
+      <img src="assets/transactions-arrows.svg" alt="">Транзакции
+    </button>
+  </div>` : ''}`;
+}
+
+function deckMarkup() {
+  const hint = hintPending && !reducedMotion.matches;
+  const cards = examples.slice(index).map((example, depth) => `<article class="notice" data-depth="${depth}" ${depth > 0 ? 'aria-hidden="true"' : ''} ${example.id === 'meeting' ? 'data-node-id="14917:293436"' : ''} aria-label="Пример уведомления">
+    <div class="notice-copy"><h3 class="notice-title">${example.title}</h3><p class="notice-text">${example.text}</p></div>
+    <span class="avatar">${cardIcon(example)}</span>
+  </article>`).join('');
+  return `<div class="deck${hint ? ' hint-active' : ''}" ${hint ? 'data-swipe-hint' : ''}>
+    <h2 class="screen-title" tabindex="-1">Какие уведомления присылать?</h2>
+    <div class="deck-play">
+      <div class="swipe-zone">
+        <span class="swipe-glow yes" aria-hidden="true"></span>
+        <span class="swipe-glow no" aria-hidden="true"></span>
+        <div class="card-stack">${cards}</div>
+        <p class="card-choice" hidden></p>
+      </div>
+    </div>
+    <div class="deck-actions">
+      <button type="button" class="deck-save" data-action="save-partial" ${index === 0 ? 'disabled' : ''}>Сохранить выбор</button>
+      <button type="button" class="deck-skip" data-action="skip" aria-label="Пропустить настройку уведомлений">Пропустить</button>
+    </div>
+  </div>`;
+}
+
+function hasAnsweredAllCards() {
+  return examples.every(({id}) => Object.hasOwn(draft, id));
+}
+
+function preferenceBaseline() {
+  return saved ?? (hasAnsweredAllCards() ? emptyPreferences : defaultPreferences);
+}
+
+function currentPreferences() {
+  if (view === 'edit') return editing;
+  return { ...preferenceBaseline(), ...draft, ...reviewChanges };
+}
+
+function reviewMarkup() {
+  const values = currentPreferences();
+  const isEditing = view === 'edit';
+  const reviewTitle = isEditing ? 'Настройка уведомлений' : 'Проверь свой выбор';
+  const description = isEditing
+    ? 'Включи типы уведомлений, которые хочешь получать'
+    : hasAnsweredAllCards()
+      ? 'Все карточки пройдены. Проверь настройки перед сохранением.'
+      : 'Твои свайпы учтены. Для остальных типов показаны текущие настройки.';
+  const groups = preferenceGroups.map(({id, title, options}) => `<section class="preference-group" aria-labelledby="preference-${id}">
+    <div class="preference-group-header">
+      <label>
+        <span id="preference-${id}">${title}</span>
+        <input type="checkbox" class="preference-switch" role="switch" aria-label="${title}: все типы" data-group-toggle ${options.every(([name]) => values[name]) ? 'checked' : ''}>
+      </label>
+      <p>Приходят только пользователю</p>
+    </div>
+    ${options.map(([name, label, icon, muted]) => `<label class="preference">
+      <span class="preference-icon${muted ? ' muted-mask' : ''}"><img src="assets/settings-${icon}.svg" alt=""></span>
+      <span>${label}</span>
+      <input type="checkbox" class="preference-switch" role="switch" name="${name}" ${values[name] ? 'checked' : ''}>
+    </label>`).join('')}
+  </section>`).join('');
+  return `<div class="settings" data-node-id="14931:133437">
+    <h2 class="screen-title" tabindex="-1">${reviewTitle}</h2>
+    <p class="settings-description">${description}</p>
+    <div class="settings-groups">${groups}</div>
+  </div>
+  <div class="bottom-actions settings-actions">
+    <button type="button" class="primary" data-action="save">Сохранить настройки</button>
+    ${isEditing
+      ? '<button type="button" class="secondary-button" data-action="cancel-edit">Отмена</button>'
+      : '<button type="button" class="restart-link" data-action="restart">Пройти заново</button>'}
+  </div>`;
+}
+
+function welcomeMarkup() {
+  return `${dashboardMarkup(true)}<div class="welcome" role="dialog" aria-modal="true" aria-labelledby="welcome-title" data-node-id="14935:133975">
+    <button type="button" class="nav-back sheet-close" data-action="close-sheet" aria-label="Закрыть"><img class="back-icon" src="assets/intro-close.svg" alt=""></button>
+    <div class="welcome-hero"><img src="assets/intro-bell.svg" alt=""></div>
+    <div class="welcome-copy">
+      <h2 class="screen-title" tabindex="-1" id="welcome-title">Уведомления</h2>
+      <p>Выбери, какие уведомления хочешь получать.</p>
+    </div>
+    <div class="bottom-actions">
+      <button type="button" class="primary" data-action="restart">Настроить</button>
+      ${hasSwipedInRun ? '<button type="button" class="restart-link" data-action="restart" data-node-id="I14935:133975;44290:300358;55095:283904">Пройти заново</button>' : ''}
+    </div>
+  </div>`;
+}
+
+function updateDeckNavigation() {
+  const isDeck = view === 'deck';
+  progress.hidden = !isDeck;
+  const previousCard = isDeck && index > 0;
+  back.setAttribute('aria-label', previousCard ? 'К предыдущему примеру' : view === 'review' ? 'Назад к карточкам' : 'Назад');
+  if (isDeck) {
+    const step = index + 1;
+    progress.setAttribute('aria-valuenow', step);
+    const stepLabel = `${step} из ${examples.length}`;
+    progress.setAttribute('aria-valuetext', stepLabel);
+    progressCount.textContent = stepLabel;
+    progressFill.style.width = `${step / examples.length * 100}%`;
+    const choiceLabel = screen.querySelector('.card-choice');
+    const { id } = examples[index];
+    const choice = reviewChanges[id] ?? draft[id];
+    choiceLabel.hidden = typeof choice !== 'boolean';
+    choiceLabel.textContent = choiceLabel.hidden ? '' : `Твой выбор — ${choice ? 'получать' : 'не получать'}`;
+  }
+}
+
+function render(focusTarget = '') {
+  clearScreenPush();
+  window.clearTimeout(emptySleepTimer);
+  app.querySelector('.completion-toast')?.remove();
+  gesture = null;
+  const isInbox = view === 'inbox' || view === 'transactions' || view === 'empty';
+  const useInboxHeader = isInbox || view === 'review' || view === 'edit' || view === 'empty-target' || view === 'operations';
+  const isDashboard = view === 'main' || view === 'welcome';
+  const previousView = app.dataset.view;
+  app.dataset.view = view;
+  app.dataset.compact = 'false';
+  compactAction.hidden = true;
+  nav.dataset.variant = useInboxHeader ? 'inbox' : '';
+  nav.hidden = isDashboard;
+  home.hidden = isDashboard;
+  settingsButton.hidden = !isInbox;
+  const backIcon = useInboxHeader ? 'assets/inbox-back.svg' : 'assets/nav-back.svg';
+  back.querySelector('img').setAttribute('src', backIcon);
+  switch (view) {
+    case 'main': screen.innerHTML = dashboardMarkup(); break;
+    case 'welcome': screen.innerHTML = welcomeMarkup(); break;
+    case 'deck': screen.innerHTML = deckMarkup(); break;
+    case 'inbox': screen.innerHTML = inboxMarkup(); break;
+    case 'transactions': {
+      screen.innerHTML = inboxMarkup(true);
+      if (previousView === 'operations') {
+        const feed = screen.querySelector('.transactions');
+        feed.scrollTop = transactionsScrollTop;
+        if (feed.scrollTop > 1) setTransactionsCompact(true);
+      }
+      break;
+    }
+    case 'operations': screen.innerHTML = operationsMarkup(); break;
+    case 'empty':
+      screen.innerHTML = emptyMarkup();
+      updateEmptyState();
+      break;
+    case 'empty-target': screen.innerHTML = emptyDestinationMarkup(); break;
+    default: screen.innerHTML = reviewMarkup();
+  }
+  updateDeckNavigation();
+  hintPending = false;
+  if (focusTarget) (screen.querySelector(focusTarget) ?? back).focus({preventScroll: true});
+}
+
+function openNotifications() {
+  if (scenario === 'empty' && emptyVariant === 'empty') {
+    emptyOfferIndex = -1;
+    pushScreen('empty');
+    return;
+  }
+  if (visitedInbox) {
+    showInbox();
+    return;
+  }
+  visitedInbox = true;
+  try {
+    localStorage.setItem(firstVisitKey, '1');
+  } catch {
+    // Keep the first-visit state for this open stand.
+  }
+  view = 'welcome';
+  render('#welcome-title');
+}
+
+function clearDraft() {
+  draft = {};
+  reviewChanges = {};
+  editing = null;
+  pendingDeckAction = null;
+  hasSwipedInRun = false;
+  hasSavedSelection = false;
+  index = 0;
+}
+
+function resetFirstVisit() {
+  hideDemoControls();
+  window.clearTimeout(swipeTimer);
+  moving = false;
+  visitedInbox = false;
+  try {
+    localStorage.removeItem(firstVisitKey);
+  } catch {
+    // The marker is still reset for this open stand.
+  }
+  clearDraft();
+  view = 'main';
+  render('[data-action="notifications"]');
+  announcement.textContent = 'Первый вход сброшен. На колокольчике снова появилась точка.';
+}
+
+function closeDemoMenu() {
+  if (!menuSheet.open) return;
+  menuSheet.close();
+  menuToggle.setAttribute('aria-expanded', 'false');
+}
+
+function syncDemoMenu() {
+  closeDemoMenu();
+  (mobileMenu.matches ? menuSheet : demoMenuSlot).append(demoMenu);
+}
+
+function hideDemoControls() {
+  window.clearTimeout(demoControlsTimer);
+  delete stage.dataset.demoControls;
+}
+
+function cancelDemoPress() {
+  window.clearTimeout(demoPressTimer);
+  demoPress = null;
+}
+
+function syncHomeScreenMode() {
+  document.documentElement.toggleAttribute('data-home-screen',
+    fullscreenPhone.matches && (standaloneMode.matches || navigator.standalone === true));
+  cancelDemoPress();
+  hideDemoControls();
+}
+
+standaloneMode.addEventListener('change', syncHomeScreenMode);
+fullscreenPhone.addEventListener('change', syncHomeScreenMode);
+syncHomeScreenMode();
+
+stage.addEventListener('pointerdown', event => {
+  if (!document.documentElement.hasAttribute('data-home-screen') || !event.isPrimary) return;
+  suppressDemoPressClick = false;
+  if (!app.contains(event.target) || event.pointerType !== 'touch') return;
+  hideDemoControls();
+  if (event.target.closest('input, select, .completion-toast')) return;
+  demoPress = event;
+  demoPressTimer = window.setTimeout(() => {
+    releaseGesture(event);
+    stage.setAttribute('data-demo-controls', '');
+    suppressDemoPressClick = true;
+    demoControlsTimer = window.setTimeout(hideDemoControls, 6000);
+  }, 700);
+}, true);
+
+stage.addEventListener('pointermove', event => {
+  if (demoPress?.pointerId !== event.pointerId) return;
+  if (Math.hypot(event.clientX - demoPress.clientX, event.clientY - demoPress.clientY) > 10) cancelDemoPress();
+}, true);
+
+for (const type of ['pointerup', 'pointercancel']) {
+  stage.addEventListener(type, event => {
+    if (demoPress?.pointerId === event.pointerId) cancelDemoPress();
+  }, true);
+}
+
+stage.addEventListener('click', event => {
+  if (!suppressDemoPressClick || event.detail === 0) return;
+  suppressDemoPressClick = false;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+
+app.addEventListener('contextmenu', event => {
+  if (document.documentElement.hasAttribute('data-home-screen')) event.preventDefault();
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return;
+  cancelDemoPress();
+  hideDemoControls();
+});
+
+function selectScenario(nextScenario) {
+  clearDraft();
+  emptyOfferIndex = -1;
+  window.clearTimeout(swipeTimer);
+  moving = false;
+  scenario = nextScenario;
+  for (const button of demoMenu.querySelectorAll('[data-scenario]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.scenario === scenario));
+  }
+  demoMenu.querySelector('.demo-variants').hidden = scenario !== 'empty';
+  resetButton.hidden = scenario !== 'onboarding';
+  closeDemoMenu();
+  view = scenario === 'onboarding' ? 'main' : scenario;
+  render(view === 'main' ? '[data-action="notifications"]' : 'h2');
+}
+
+menuToggle.addEventListener('click', () => {
+  if (!mobileMenu.matches || menuSheet.open) return;
+  menuSheet.showModal();
+  menuToggle.setAttribute('aria-expanded', 'true');
+  hideDemoControls();
+});
+menuSheet.addEventListener('click', event => {
+  if (event.target === menuSheet || event.target.closest('.demo-menu-close')) closeDemoMenu();
+});
+menuSheet.addEventListener('cancel', event => {
+  event.preventDefault();
+  closeDemoMenu();
+});
+mobileMenu.addEventListener('change', syncDemoMenu);
+syncDemoMenu();
+demoMenu.addEventListener('click', event => {
+  const next = event.target.closest('button');
+  if (next?.dataset.scenario) selectScenario(next.dataset.scenario);
+  if (next?.dataset.emptyVariant) {
+    emptyVariant = next.dataset.emptyVariant;
+    for (const button of demoMenu.querySelectorAll('[data-empty-variant]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.emptyVariant === emptyVariant));
+    }
+    selectScenario('empty');
+  }
+});
+resetButton.addEventListener('click', resetFirstVisit);
+
+function clearScreenPush() {
+  if (!screenPush) return;
+  const { source, animations } = screenPush;
+  screenPush = null;
+  for (const animation of animations) animation.cancel();
+  source.remove();
+  appPage.inert = false;
+}
+
+function pushScreen(nextView, direction = 1) {
+  if (reducedMotion.matches || typeof appPage.animate !== 'function') {
+    view = nextView;
+    render('h2');
+    return;
+  }
+
+  const source = appPage.cloneNode(true);
+  const scrollingRegion = '.settings, .transactions, .operations-page';
+  const outgoingScrollTop = screen.querySelector(scrollingRegion)?.scrollTop ?? 0;
+  const statusBefore = getComputedStyle(statusBar);
+  const { height, backgroundColor } = statusBefore;
+  source.classList.add('screen-push-source');
+  source.style.top = height;
+  source.style.height = `${appPage.offsetHeight}px`;
+  source.style.backgroundColor = getComputedStyle(appPage).backgroundColor;
+  source.setAttribute('aria-hidden', 'true');
+  source.inert = true;
+  for (const element of source.querySelectorAll('[id]')) element.removeAttribute('id');
+  view = nextView;
+  render();
+  appPage.before(source);
+  if (outgoingScrollTop) source.querySelector(scrollingRegion).scrollTop = outgoingScrollTop;
+  appPage.inert = true;
+
+  const timing = { duration: 300, easing: 'cubic-bezier(.22,.74,.27,1)', fill: 'both' };
+  const incoming = appPage.animate({ transform: [`translateX(${direction * 100}%)`, 'translateX(0)'] }, timing);
+  const outgoing = source.animate({ transform: ['translateX(0)', `translateX(${direction * -100}%)`] }, timing);
+  const status = statusBar.animate({
+    backgroundColor: [backgroundColor, getComputedStyle(statusBar).backgroundColor],
+  }, timing);
+  screenPush = { source, animations: [incoming, outgoing, status] };
+  incoming.onfinish = () => {
+    if (screenPush?.source !== source) return;
+    clearScreenPush();
+    screen.querySelector('h2')?.focus({preventScroll: true});
+  };
+}
+
+function restart() {
+  clearDraft();
+  hintPending = true;
+  if (view === 'welcome') pushScreen('deck');
+  else {
+    view = 'deck';
+    render('h2');
+  }
+}
+
+function showInbox(destination = 'inbox') {
+  if (moving) return;
+  clearDraft();
+  view = destination;
+  render('h2');
+}
+
+function showReview() {
+  pushScreen('review');
+}
+
+function skipDeck() {
+  if (hasSavedSelection || hasAnsweredAllCards()) showReview();
+  else showInbox();
+}
+
+function undo() {
+  if (moving || index === 0) return;
+  index -= 1;
+  const { id } = examples[index];
+  delete draft[id];
+  delete reviewChanges[id];
+  view = 'deck';
+  render('h2');
+  announcement.textContent = `Выбор отменён. Пример ${index + 1} из ${examples.length}. ${examples[index].title}`;
+}
+
+function preview(card, direction) {
+  const deck = card.closest('.deck');
+  deck.classList.remove('hint-active');
+  deck.dataset.direction = direction;
+}
+
+function swipeDirection(dx) {
+  return dx > 0 ? 'yes' : 'no';
+}
+
+function decide(card, direction) {
+  if (moving || view !== 'deck') return;
+  moving = true;
+  const deck = card.closest('.deck');
+  const remaining = Array.from(card.parentElement.children).slice(1);
+  const example = examples[index];
+  const sign = direction === 'yes' ? 1 : -1;
+  card.classList.remove('dragging');
+  card.classList.add('exiting');
+  card.removeAttribute('data-depth');
+  card.setAttribute('aria-hidden', 'true');
+  preview(card, direction);
+  card.style.transform = `translateX(${sign * 410}px) rotate(${sign * 18}deg)`;
+  card.style.opacity = '0';
+
+  for (const [depth, next] of remaining.entries()) {
+    next.dataset.depth = depth;
+  }
+
+  const advance = () => {
+    window.clearTimeout(swipeTimer);
+    const action = pendingDeckAction;
+    pendingDeckAction = null;
+    draft[example.id] = direction === 'yes';
+    delete reviewChanges[example.id];
+    hasSwipedInRun = true;
+    index += 1;
+    moving = false;
+    const answer = `${example.type}: ${direction === 'yes' ? 'получать' : 'не получать'}.`;
+    if (action === 'skip') {
+      skipDeck();
+      return;
+    }
+    if (index === examples.length) {
+      showReview();
+      announcement.textContent = answer;
+    } else {
+      card.remove();
+      remaining[0].removeAttribute('aria-hidden');
+      deck.dataset.direction = '';
+      deck.querySelector('.deck-save').disabled = false;
+      updateDeckNavigation();
+      announcement.textContent = `${answer} Пример ${index + 1} из ${examples.length}. ${examples[index].title}`;
+    }
+    if (action === 'save-partial') saveDeckSelection();
+  };
+
+  if (reducedMotion.matches) {
+    advance();
+    return;
+  }
+  card.addEventListener('transitionend', event => {
+    if (event.target === card && event.propertyName === 'transform' && card.isConnected) advance();
+  });
+  swipeTimer = window.setTimeout(advance, 300);
+}
+
+function showSavedToast() {
+  app.querySelector('.completion-toast')?.remove();
+  const toast = document.createElement('div');
+  const motionDuration = reducedMotion.matches ? 0 : 300;
+  const holdDuration = 4500;
+  toast.className = 'completion-toast';
+  toast.setAttribute('data-node-id', '14943:134461');
+  toast.style.setProperty('--toast-motion', `${motionDuration}ms`);
+  toast.innerHTML = '<img src="assets/toast-success.svg" alt=""><span>Уведомления настроены</span>';
+  app.append(toast);
+
+  let drag;
+  const expiresAt = performance.now() + motionDuration + holdDuration;
+  const timer = window.setTimeout(() => {
+    if (!drag) dismiss();
+  }, motionDuration + holdDuration);
+
+  function dismiss(swiped = false) {
+    if (!toast.isConnected || toast.classList.contains('leaving')) return;
+    window.clearTimeout(timer);
+    if (swiped) toast.style.setProperty('--toast-offset', '-104px');
+    toast.classList.add('leaving');
+    if (motionDuration) window.setTimeout(() => toast.remove(), motionDuration);
+    else toast.remove();
+  }
+
+  toast.addEventListener('pointerdown', event => {
+    if (drag || !event.isPrimary || event.button !== 0 || toast.classList.contains('leaving')) return;
+    drag = { id: event.pointerId, y: event.clientY };
+    toast.classList.add('is-dragging');
+    toast.setPointerCapture(event.pointerId);
+  });
+  toast.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) return;
+    const offset = Math.max(-104, Math.min(0, (event.clientY - drag.y) / frameScale));
+    toast.style.setProperty('--toast-offset', `${offset}px`);
+  });
+
+  function releaseToast(event) {
+    if (drag?.id !== event.pointerId) return;
+    const swiped = event.type === 'pointerup' && (drag.y - event.clientY) / frameScale >= 32;
+    drag = null;
+    toast.classList.remove('is-dragging');
+    if (swiped) dismiss(true);
+    else {
+      toast.style.removeProperty('--toast-offset');
+      if (performance.now() >= expiresAt) dismiss();
+    }
+  }
+
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    toast.addEventListener(event, releaseToast);
+  }
+}
+
+function showCompletionConfetti() {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'completion-confetti';
+  canvas.setAttribute('aria-hidden', 'true');
+  const context = canvas.getContext('2d');
+  if (!context) return;
+
+  const width = screen.clientWidth;
+  const height = screen.clientHeight;
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = width * pixelRatio;
+  canvas.height = height * pixelRatio;
+  context.scale(pixelRatio, pixelRatio);
+  screen.append(canvas);
+
+  const duration = 3;
+  const palette = ['#FFDD2D', '#FFFFFF', '#FFDD2D', '#9EA6B2'];
+  const pieces = Array.from({ length: 56 }, (_, index) => ({
+    x: Math.random() * width,
+    y: index < 20 ? 12 + Math.random() * 112 : 16 - Math.random() * 100,
+    delay: index < 32 ? 0 : .18 + Math.random() * .85,
+    width: 5 + Math.random() * 5,
+    height: 3 + Math.random() * 3,
+    speedX: (Math.random() - .5) * 110,
+    speedY: 215 + Math.random() * 260,
+    angle: Math.random() * Math.PI * 2,
+    spin: (Math.random() - .5) * 8,
+    color: palette[index % palette.length],
+  }));
+  function drawPiece(piece, x, y, angle) {
+    context.save();
+    context.translate(x, y);
+    context.rotate(angle);
+    context.fillStyle = piece.color;
+    context.fillRect(-piece.width / 2, -piece.height / 2, piece.width, piece.height);
+    context.restore();
+  }
+
+  if (reducedMotion.matches) {
+    for (const piece of pieces.slice(0, 32)) {
+      drawPiece(piece, piece.x, 24 + Math.random() * height * .48, piece.angle);
+    }
+    window.setTimeout(() => canvas.remove(), 2200);
+    return;
+  }
+
+  function drawFrame(time) {
+    context.clearRect(0, 0, width, height);
+    context.globalAlpha = Math.min(1, (duration - time) / .55);
+    for (const piece of pieces) {
+      const age = time - piece.delay;
+      if (age < 0) continue;
+      drawPiece(piece, piece.x + piece.speedX * age, piece.y + piece.speedY * age, piece.angle + piece.spin * age);
+    }
+  }
+
+  function frame(now, start) {
+    if (!canvas.isConnected) return;
+    const time = (now - start) / 1000;
+    if (time >= duration || reducedMotion.matches) {
+      canvas.remove();
+      return;
+    }
+    drawFrame(time);
+    requestAnimationFrame(next => frame(next, start));
+  }
+
+  drawFrame(0);
+  requestAnimationFrame(start => requestAnimationFrame(now => frame(now, start)));
+}
+
+function storePreferences(preferences) {
+  saved = { ...preferences };
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(saved));
+    return 'Настройки сохранены в этом браузере.';
+  } catch {
+    return 'Настройки сохранены до закрытия страницы.';
+  }
+}
+
+function saveDeckSelection() {
+  const updated = { ...preferenceBaseline() };
+  for (const [id, choice] of Object.entries(draft)) {
+    updated[id] = reviewChanges[id] ?? choice;
+  }
+  const status = storePreferences(updated);
+  hasSavedSelection = true;
+  showSavedToast();
+  announcement.textContent = status;
+}
+
+function save(preferences) {
+  const destination = view === 'edit' ? settingsOrigin : 'inbox';
+  const status = storePreferences(preferences);
+  showInbox(destination);
+  showSavedToast();
+  if (destination === 'inbox') showCompletionConfetti();
+  announcement.textContent = status;
+}
+
+back.addEventListener('click', () => {
+  if (moving) return;
+  if (view === 'review') {
+    index = Math.min(index, examples.length - 1);
+    pushScreen('deck', -1);
+  } else if (view === 'deck' && index > 0) {
+    undo();
+  } else if (view === 'deck') {
+    view = 'welcome';
+    render('#welcome-title');
+  } else if (view === 'edit') {
+    showInbox(settingsOrigin);
+  } else if (view === 'operations') {
+    pushScreen('transactions', -1);
+  } else if (view === 'empty-target') {
+    pushScreen('empty', -1);
+  } else if (view === 'empty' && emptyVariant === 'empty') {
+    view = 'main';
+    render('[data-action="notifications"]');
+  } else if (view === 'inbox' || view === 'transactions' || view === 'empty') {
+    selectScenario('onboarding');
+  } else showInbox();
+});
+compactAction.addEventListener('click', openOperations);
+settingsButton.addEventListener('click', () => {
+  settingsOrigin = view;
+  editing = { ...(saved ?? defaultPreferences) };
+  view = 'edit';
+  render('h2');
+});
+
+screen.addEventListener('click', event => {
+  const action = event.target.closest('button[data-action]')?.dataset.action;
+  if (!action) return;
+  if (moving) {
+    if (action === 'save-partial' || action === 'skip') pendingDeckAction ??= action;
+    return;
+  }
+  switch (action) {
+    case 'notifications': openNotifications(); break;
+    case 'empty-bell':
+      emptyOfferIndex = (emptyOfferIndex + 1) % emptyOffers.length;
+      navigator.vibrate?.(12);
+      updateEmptyState(true);
+      break;
+    case 'empty-offer': pushScreen('empty-target'); break;
+    case 'save': save(currentPreferences()); break;
+    case 'save-partial':
+      if (view === 'deck' && index > 0) saveDeckSelection();
+      break;
+    case 'restart': restart(); break;
+    case 'cancel-edit': showInbox(settingsOrigin); break;
+    case 'open-operations': openOperations(); break;
+    case 'close-sheet': showInbox(); break;
+    case 'skip': skipDeck(); break;
+  }
+});
+
+screen.addEventListener('keydown', event => {
+  if (view !== 'welcome') return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    showInbox();
+    return;
+  }
+  if (event.key !== 'Tab') return;
+  const close = screen.querySelector('.sheet-close');
+  const last = screen.querySelector('.welcome .bottom-actions button:last-child');
+  const atStart = document.activeElement === close || document.activeElement.id === 'welcome-title';
+  if (event.shiftKey && atStart) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    close.focus();
+  }
+});
+
+screen.addEventListener('change', event => {
+  const toggle = event.target;
+  if (toggle.matches('.operations-filter')) {
+    const period = screen.querySelector('.operations-filter[name="period"]').value;
+    const category = screen.querySelector('.operations-filter[name="category"]').value;
+    screen.querySelector('.operations-results').innerHTML = operationResults(period, category);
+    return;
+  }
+  if (!toggle.matches('.preference-switch')) return;
+  const settings = view === 'edit' ? editing : reviewChanges;
+  const group = toggle.closest('.preference-group');
+  const groupToggle = group.querySelector('[data-group-toggle]');
+  const choices = Array.from(group.querySelectorAll('input[name]'));
+
+  if (toggle === groupToggle) {
+    for (const choice of choices) {
+      choice.checked = toggle.checked;
+      settings[choice.name] = toggle.checked;
+    }
+  } else {
+    settings[toggle.name] = toggle.checked;
+    groupToggle.checked = choices.every(choice => choice.checked);
+  }
+});
+
+screen.addEventListener('pointerdown', event => {
+  const card = event.target.closest('.notice[data-depth="0"]');
+  if (!card || moving || gesture || event.button !== 0 || !event.isPrimary) return;
+  const deck = card.closest('.deck');
+  const transform = getComputedStyle(card).transform;
+  const pose = new DOMMatrixReadOnly(transform);
+  card.style.transform = transform;
+  card.classList.add('dragging');
+  deck.classList.remove('hint-active');
+  deck.classList.add('tracking');
+  gesture = { card, deck, pose, pointer: event.pointerId, x: event.clientX, y: event.clientY, threshold: card.offsetWidth * .28 };
+  card.setPointerCapture(event.pointerId);
+});
+
+screen.addEventListener('pointermove', event => {
+  if (gesture?.pointer !== event.pointerId) return;
+  const dx = (event.clientX - gesture.x) / frameScale;
+  const dy = (event.clientY - gesture.y) / frameScale;
+  const { pose } = gesture;
+  const blend = 1 - Math.min(Math.hypot(dx, dy) / 40, 1);
+  const offset = Math.max(-180, Math.min(180, dx));
+  const verticalOffset = Math.max(-8, Math.min(8, dy * .16));
+  const rotation = Math.atan2(pose.b, pose.a) * 180 / Math.PI;
+  gesture.card.style.transform = `translate(${offset + pose.e * blend}px, ${verticalOffset + pose.f * blend}px) rotate(${offset * .075 + rotation * blend}deg)`;
+  const distance = Math.abs(dx);
+  const isHorizontal = distance > Math.abs(dy);
+  const swipeProgress = isHorizontal ? Math.min(distance / gesture.threshold, 1) : 0;
+  gesture.deck.style.setProperty('--drag-lift', .65 * swipeProgress);
+  gesture.deck.style.setProperty('--swipe-glow-opacity', swipeProgress);
+  const direction = swipeProgress > 0 ? swipeDirection(dx) : '';
+  preview(gesture.card, direction);
+});
+
+function releaseGesture(event) {
+  if (gesture?.pointer !== event.pointerId) return;
+  const { card, deck, x, y, threshold } = gesture;
+  gesture = null;
+  const dx = (event.clientX - x) / frameScale;
+  const dy = (event.clientY - y) / frameScale;
+  deck.classList.remove('tracking');
+  deck.style.removeProperty('--drag-lift');
+  deck.style.removeProperty('--swipe-glow-opacity');
+  if (event.type === 'pointerup' && Math.abs(dx) >= threshold && Math.abs(dx) > Math.abs(dy) * 1.25) {
+    decide(card, swipeDirection(dx));
+    return;
+  }
+  card.classList.remove('dragging');
+  card.style.transform = '';
+  preview(card, '');
+  if (index === 0 && deck.hasAttribute('data-swipe-hint') && !reducedMotion.matches) {
+    deck.classList.add('hint-active');
+  }
+}
+
+for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  screen.addEventListener(event, releaseGesture);
+}
+
+render();
+</script>
+<script>
+if (window.isSecureContext && 'serviceWorker' in navigator) {
+  // Let the first screen finish loading before downloading the offline assets.
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js').catch(error => {
+      console.warn('Офлайн-кэш не подключился', error);
+    });
+  }, { once: true });
+}
+</script>
+</body>
+</html>
