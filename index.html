@@ -2078,12 +2078,12 @@ function calendarPreferencesChanged() {
 
 // WebKit provides a tactile tap on the user's own switch activation. Keep
 // the save action keyboard-accessible and expose only one button to VoiceOver.
-const useSaveSwitch = navigator.maxTouchPoints > 0 && 'switch' in HTMLInputElement.prototype
+const useSwitchFeedback = navigator.maxTouchPoints > 0 && 'switch' in HTMLInputElement.prototype
   && typeof navigator.vibrate !== 'function';
 
 function saveControl() {
   const title = 'Сохранить настройки';
-  if (!useSaveSwitch) return `<button type="button" class="primary" data-action="save">${title}</button>`;
+  if (!useSwitchFeedback) return `<button type="button" class="primary" data-action="save">${title}</button>`;
   return `<label class="primary save-confirm" role="button" tabindex="0">
     ${title}
     <input class="sr-only" type="checkbox" switch tabindex="-1" aria-hidden="true" data-confirm-save>
@@ -2526,6 +2526,32 @@ function swipeDirection(dx) {
   return dx > 0 ? 'yes' : 'no';
 }
 
+function vibrate(ms) {
+  try {
+    navigator.vibrate?.(ms);
+  } catch {
+    // A blocked or unsupported haptic must never interrupt the interaction.
+  }
+}
+
+function confirmCardChoice() {
+  if (!useSwitchFeedback) return vibrate(8);
+
+  // Older WebKit can give a switch tick during a gesture. Newer versions
+  // may require a direct tap, so this is best-effort and never retried.
+  const label = document.createElement('label');
+  label.hidden = true;
+  label.innerHTML = '<input type="checkbox" switch tabindex="-1">';
+  try {
+    document.body.append(label);
+    label.click();
+  } catch {
+    // The card still advances without tactile feedback.
+  } finally {
+    label.remove();
+  }
+}
+
 function decide(card, direction) {
   if (moving || view !== 'deck') return;
   moving = true;
@@ -2541,6 +2567,12 @@ function decide(card, direction) {
   card.style.transform = `translateX(${sign * 410}px) rotate(${sign * 18}deg)`;
   card.style.opacity = '0';
 
+  // Commit once on release, before either animation completion path can run.
+  draft[example.id] = direction === 'yes';
+  delete reviewChanges[example.id];
+  hasSwipedInRun = true;
+  confirmCardChoice();
+
   for (const [depth, next] of remaining.entries()) {
     next.dataset.depth = depth;
   }
@@ -2549,9 +2581,6 @@ function decide(card, direction) {
     window.clearTimeout(swipeTimer);
     const action = pendingDeckAction;
     pendingDeckAction = null;
-    draft[example.id] = direction === 'yes';
-    delete reviewChanges[example.id];
-    hasSwipedInRun = true;
     index += 1;
     moving = false;
     const answer = `${example.type}: ${direction === 'yes' ? 'получать' : 'не получать'}.`;
@@ -2736,14 +2765,8 @@ function save(preferences) {
   const destination = view === 'edit' ? settingsOrigin : 'inbox';
   const status = storePreferences(preferences);
   showInbox(destination);
-  // A single pulse accompanies the return to the notification center.
-  if (!useSaveSwitch && typeof navigator.vibrate === 'function') {
-    try {
-      navigator.vibrate(18);
-    } catch {
-      // Saving and its visual confirmation also work when vibration is blocked.
-    }
-  }
+  // The native save switch already supplies its own feedback.
+  if (!useSwitchFeedback) vibrate(18);
   showSavedToast();
   if (destination === 'inbox') showCompletionConfetti();
   announcement.textContent = status;
@@ -2992,7 +3015,7 @@ screen.addEventListener('click', event => {
     case 'notifications': openNotifications(); break;
     case 'empty-bell':
       emptyOfferIndex = (emptyOfferIndex + 1) % emptyOffers.length;
-      navigator.vibrate?.(12);
+      vibrate(12);
       updateEmptyState(true);
       break;
     case 'empty-offer': pushScreen('empty-target'); break;
