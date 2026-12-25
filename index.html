@@ -124,12 +124,6 @@ svg { display: block; flex-shrink: 0; }
   min-height: 0;
   background: inherit;
 }
-.screen-push-source {
-  position: absolute;
-  inset-inline: 0;
-  pointer-events: none;
-}
-.screen-push-source :is(.welcome, .dashboard.is-pushed) { animation: none; }
 .nav {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 140px minmax(0, 1fr);
@@ -581,7 +575,16 @@ svg { display: block; flex-shrink: 0; }
   z-index: -1;
   background: linear-gradient(to bottom, transparent, #0005 22%, #000b 43%, #000f 86%);
 }
-.settings-actions button { pointer-events: auto; }
+.settings-actions :is(button, .save-confirm) { pointer-events: auto; }
+.save-confirm {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.save-confirm:focus-visible { outline: 2px solid #a7c5ff; outline-offset: 3px; }
 .settings-actions .primary { min-height: var(--settings-save-height); }
 .settings-actions :is(.restart-link, .secondary-button) {
   min-height: var(--settings-secondary-height);
@@ -1411,13 +1414,13 @@ button.dashboard-icon:hover { background: #ffffff25; }
 .welcome-setup .welcome-copy { text-align: center; padding: 0; }
 .welcome-setup .screen-title { line-height: 36px; margin: 0; }
 .welcome-setup .welcome-copy p { max-width: 310px; margin: 16px auto 0; text-wrap: balance; }
-.welcome-setup .bottom-actions { position: static; margin: 24px 0 0; padding: 0; }
+.welcome-setup .bottom-actions { position: static; margin: 36px 0 0; padding: 0; }
 .welcome-setup .primary { background: #ffdd2d; }
 .welcome-setup .primary:active { background: #f0cb17; }
 @media (max-height: 720px) and (hover: none) {
   .welcome-setup { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
   .welcome-illustration { margin-bottom: 12px; }
-  .welcome-setup .bottom-actions { margin-top: 16px; }
+  .welcome-setup .bottom-actions { margin-top: 28px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .screen-push-source .welcome-setup * { animation: none !important; }
@@ -1464,7 +1467,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
   to { opacity: 1; transform: none; }
 }
 
-.app.back-preview {
+.app.screen-push-source, .app.back-preview {
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -1473,8 +1476,9 @@ button.dashboard-icon:hover { background: #ffffff25; }
   border-radius: 0;
   pointer-events: none;
 }
+.screen-push-source :is(.welcome, .dashboard.is-pushed, .transactions-action),
 .back-preview .transactions-action, .transactions-action.is-returning { animation: none; }
-.back-preview:not(.sheet-preview) > .home { visibility: hidden; }
+.screen-push-source > .home, .back-preview:not(.sheet-preview) > .home { visibility: hidden; }
 .app.sheet-preview { z-index: 1; }
 .sheet-preview > .app-page { transform-origin: center top; }
 .sheet-foreground { box-shadow: 0 -8px 28px #0004; }
@@ -2072,6 +2076,20 @@ function calendarPreferencesChanged() {
   return preferenceNames.some(name => editing[name] !== calendarPreferences[name]);
 }
 
+// WebKit provides a tactile tap on the user's own switch activation. Keep
+// the save action keyboard-accessible and expose only one button to VoiceOver.
+const useSaveSwitch = navigator.maxTouchPoints > 0 && 'switch' in HTMLInputElement.prototype
+  && typeof navigator.vibrate !== 'function';
+
+function saveControl() {
+  const title = 'Сохранить настройки';
+  if (!useSaveSwitch) return `<button type="button" class="primary" data-action="save">${title}</button>`;
+  return `<label class="primary save-confirm" role="button" tabindex="0">
+    ${title}
+    <input class="sr-only" type="checkbox" switch tabindex="-1" aria-hidden="true" data-confirm-save>
+  </label>`;
+}
+
 function reviewMarkup(isEditing) {
   const values = isEditing ? editing : currentPreferences();
   const showCalendar = isEditing && scenario === 'calendar';
@@ -2102,7 +2120,7 @@ function reviewMarkup(isEditing) {
     <div class="settings-groups">${groups}</div>
   </div>
   <div class="bottom-actions settings-actions"${showCalendar && !calendarPreferencesChanged() ? ' hidden' : ''}>
-    <button type="button" class="primary" data-action="save">Сохранить настройки</button>
+    ${saveControl()}
     ${isEditing
       ? '<button type="button" class="secondary-button" data-action="cancel-edit">Отмена</button>'
       : '<button type="button" class="restart-link" data-action="restart">Пройти заново</button>'}
@@ -2239,7 +2257,8 @@ function openNotifications() {
     return;
   }
   if (visitedInbox) {
-    showInbox();
+    clearDraft();
+    pushScreen('inbox');
     return;
   }
   visitedInbox = true;
@@ -2414,45 +2433,45 @@ function clearScreenPush() {
   for (const animation of animations) animation.cancel();
   source.remove();
   appPage.inert = false;
+  appPage.classList.remove('back-foreground');
 }
 
-function rememberScroll() {
+// Matching poses keep the push and the interactive return on the same path.
+function backgroundPose(progress) {
+  return {
+    transform: `translate3d(${(progress - 1) * 28}%, 0, 0)`,
+    opacity: .72 + progress * .28,
+  };
+}
+
+function pushScreen(nextView) {
   const scroller = screen.querySelector(scrollRegion);
-  if (scroller) returnScroll.set(view, scroller.scrollTop);
-}
-
-function pushScreen(nextView, direction = 1) {
-  if (direction > 0) rememberScroll();
+  const outgoingScrollTop = scroller?.scrollTop ?? 0;
+  if (scroller) returnScroll.set(view, outgoingScrollTop);
   if (reducedMotion.matches || typeof appPage.animate !== 'function') {
     view = nextView;
     render('h2');
     return;
   }
 
-  const source = appPage.cloneNode(true);
-  const outgoingScrollTop = screen.querySelector(scrollRegion)?.scrollTop ?? 0;
-  const statusBefore = getComputedStyle(statusBar);
-  const { height, backgroundColor } = statusBefore;
+  // Keep the original view and compact header styles, even as the live view changes.
+  const source = app.cloneNode(false);
   source.classList.add('screen-push-source');
-  source.style.top = height;
-  source.style.height = `${appPage.offsetHeight}px`;
-  source.style.backgroundColor = getComputedStyle(appPage).backgroundColor;
+  source.append(statusBar.cloneNode(false), appPage.cloneNode(true), home.cloneNode(false));
   source.setAttribute('aria-hidden', 'true');
   source.inert = true;
   for (const element of source.querySelectorAll('[id]')) element.removeAttribute('id');
   view = nextView;
   render();
-  appPage.before(source);
+  app.append(source);
   if (outgoingScrollTop) source.querySelector(scrollRegion).scrollTop = outgoingScrollTop;
   appPage.inert = true;
+  appPage.classList.add('back-foreground');
 
-  const timing = { duration: 300, easing: 'cubic-bezier(.22,.74,.27,1)', fill: 'both' };
-  const incoming = appPage.animate({ transform: [`translateX(${direction * 100}%)`, 'translateX(0)'] }, timing);
-  const outgoing = source.animate({ transform: ['translateX(0)', `translateX(${direction * -100}%)`] }, timing);
-  const status = statusBar.animate({
-    backgroundColor: [backgroundColor, getComputedStyle(statusBar).backgroundColor],
-  }, timing);
-  screenPush = { source, animations: [incoming, outgoing, status] };
+  const timing = { duration: 340, easing: 'cubic-bezier(.25,.72,.28,1)', fill: 'both' };
+  const incoming = appPage.animate({ transform: ['translate3d(100%,0,0)', 'translate3d(0,0,0)'] }, timing);
+  const outgoing = source.animate([backgroundPose(1), backgroundPose(0)], timing);
+  screenPush = { source, animations: [incoming, outgoing] };
   incoming.onfinish = () => {
     if (screenPush?.source !== source) return;
     clearScreenPush();
@@ -2717,6 +2736,14 @@ function save(preferences) {
   const destination = view === 'edit' ? settingsOrigin : 'inbox';
   const status = storePreferences(preferences);
   showInbox(destination);
+  // A single pulse accompanies the return to the notification center.
+  if (!useSaveSwitch && typeof navigator.vibrate === 'function') {
+    try {
+      navigator.vibrate(18);
+    } catch {
+      // Saving and its visual confirmation also work when vibration is blocked.
+    }
+  }
   showSavedToast();
   if (destination === 'inbox') showCompletionConfetti();
   announcement.textContent = status;
@@ -2737,7 +2764,12 @@ function backDestination() {
 }
 
 function goBack(interactive = false) {
-  if (moving || navigationSwipe) return;
+  if (moving || navigationSwipe || screenPush) return;
+  if (!interactive && view !== 'deck' && !reducedMotion.matches) {
+    startNavigationSwipe(appPage);
+    settleNavigationSwipe(true);
+    return;
+  }
   const destination = backDestination();
   if (view === 'deck' && index > 0) return undo();
   if (view === 'edit') return showInbox(destination);
@@ -2745,9 +2777,6 @@ function goBack(interactive = false) {
     return selectScenario('onboarding');
   }
   if (view === 'review') index = Math.min(index, examples.length - 1);
-  if (!interactive && destination !== 'main' && destination !== 'welcome') {
-    return pushScreen(destination, -1);
-  }
   view = destination;
   render(view === 'main' ? '[data-action="notifications"]' : view === 'welcome' ? '#welcome-title' : 'h2');
 }
@@ -2794,16 +2823,16 @@ function positionNavigationSwipe(progress) {
   navigationSwipe.progress = progress;
   if (panel === appPage) {
     panel.style.transform = `translate3d(${progress * 100}%, 0, 0)`;
-    layer.style.transform = `translate3d(${(progress - 1) * 28}%, 0, 0)`;
-  } else {
-    panel.style.translate = `0 ${progress * 100}%`;
-    if (panel === menuSheet) {
-      panel.style.setProperty('--backdrop-opacity', 1 - progress);
-      return;
-    }
-    page.style.transform = `scale(${.97 + progress * .03})`;
+    Object.assign(layer.style, backgroundPose(progress));
+    return;
   }
-  const reveal = panel === appPage ? 1 : Math.min(1, progress / .035);
+  panel.style.translate = `0 ${progress * 100}%`;
+  if (panel === menuSheet) {
+    panel.style.setProperty('--backdrop-opacity', 1 - progress);
+    return;
+  }
+  page.style.transform = `scale(${.97 + progress * .03})`;
+  const reveal = Math.min(1, progress / .035);
   layer.style.opacity = reveal * (.72 + progress * .28);
 }
 
@@ -2947,11 +2976,9 @@ installNavigationSwipes(menuSheet);
 
 compactAction.addEventListener('click', openOperations);
 settingsButton.addEventListener('click', () => {
-  rememberScroll();
   settingsOrigin = view;
   editing = { ...(scenario === 'calendar' ? calendarPreferences : saved ?? defaultPreferences) };
-  view = 'edit';
-  render('h2');
+  pushScreen('edit');
 });
 
 screen.addEventListener('click', event => {
@@ -2981,7 +3008,7 @@ screen.addEventListener('click', event => {
       if (view === 'deck' && index > 0) saveDeckSelection();
       break;
     case 'restart': restart(); break;
-    case 'cancel-edit': showInbox(settingsOrigin); break;
+    case 'cancel-edit': goBack(); break;
     case 'open-operations': openOperations(); break;
     case 'close-sheet': dismissSheet(screen.querySelector('.welcome')); break;
     case 'skip': skipDeck(); break;
@@ -2989,6 +3016,11 @@ screen.addEventListener('click', event => {
 });
 
 screen.addEventListener('keydown', event => {
+  if (event.target.matches('.save-confirm') && (event.key === 'Enter' || event.key === ' ')) {
+    event.preventDefault();
+    if (!event.repeat && !navigationSwipe && !screenPush) save(currentPreferences());
+    return;
+  }
   if (view !== 'welcome') return;
   if (event.key === 'Escape') {
     event.preventDefault();
@@ -3010,6 +3042,10 @@ screen.addEventListener('keydown', event => {
 
 screen.addEventListener('change', event => {
   const toggle = event.target;
+  if (toggle.matches('[data-confirm-save]')) {
+    if (!navigationSwipe && !screenPush) save(currentPreferences());
+    return;
+  }
   if (toggle.matches('.operations-filter')) {
     const period = screen.querySelector('.operations-filter[name="period"]').value;
     const category = screen.querySelector('.operations-filter[name="category"]').value;
