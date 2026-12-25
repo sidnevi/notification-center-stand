@@ -1431,7 +1431,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
   .preview-feed .inbox-card:first-child { animation-delay: calc(var(--arrival) - .9s); }
   .welcome-setup .welcome-copy { animation: intro-copy 350ms 160ms ease-out backwards; }
   .welcome-setup .welcome-illustration { animation: intro-phone 540ms 120ms cubic-bezier(.2,.8,.25,1) backwards; }
-  .welcome-setup.is-closing { animation: sheet-push 240ms ease-in reverse both; }
+  .welcome.is-closing { animation: sheet-push 240ms ease-in reverse both; }
 }
 @keyframes intro-phone {
   from { opacity: 0; transform: translateY(28px); }
@@ -2189,8 +2189,8 @@ function render(focusTarget = '') {
   if (focusTarget) (screen.querySelector(focusTarget) ?? back).focus({preventScroll: true});
 }
 
-function closeWelcome() {
-  const sheet = screen.querySelector('.welcome-setup');
+function closeWelcome(offset = 0) {
+  const sheet = screen.querySelector('.welcome');
   if (reducedMotion.matches || !sheet) {
     showInbox();
     return;
@@ -2201,6 +2201,9 @@ function closeWelcome() {
   showInbox();
   appPage.append(sheet);
   const exit = sheet.getAnimations().find(animation => animation.animationName === 'sheet-push');
+  if (exit && offset) {
+    exit.effect.setKeyframes([{transform: 'translateY(100%)'}, {transform: `translateY(${offset}px)`}]);
+  }
   if (exit) exit.finished.then(() => sheet.remove(), () => sheet.remove());
   else sheet.remove();
 }
@@ -2385,7 +2388,7 @@ function clearScreenPush() {
   appPage.inert = false;
 }
 
-function pushScreen(nextView, direction = 1) {
+function pushScreen(nextView, direction = 1, offset = 0) {
   if (reducedMotion.matches || typeof appPage.animate !== 'function') {
     view = nextView;
     render('h2');
@@ -2411,8 +2414,8 @@ function pushScreen(nextView, direction = 1) {
   appPage.inert = true;
 
   const timing = { duration: 300, easing: 'cubic-bezier(.22,.74,.27,1)', fill: 'both' };
-  const incoming = appPage.animate({ transform: [`translateX(${direction * 100}%)`, 'translateX(0)'] }, timing);
-  const outgoing = source.animate({ transform: ['translateX(0)', `translateX(${direction * -100}%)`] }, timing);
+  const incoming = appPage.animate({ transform: [`translateX(calc(${direction * 100}% + ${offset}px))`, 'translateX(0)'] }, timing);
+  const outgoing = source.animate({ transform: [`translateX(${offset}px)`, `translateX(${direction * -100}%)`] }, timing);
   const status = statusBar.animate({
     backgroundColor: [backgroundColor, getComputedStyle(statusBar).backgroundColor],
   }, timing);
@@ -2686,31 +2689,139 @@ function save(preferences) {
   announcement.textContent = status;
 }
 
-back.addEventListener('click', () => {
+back.addEventListener('click', () => goBack());
+function goBack(offset = 0) {
   if (moving) return;
   if (view === 'review') {
     index = Math.min(index, examples.length - 1);
-    pushScreen('deck', -1);
+    pushScreen('deck', -1, offset);
   } else if (view === 'deck' && index > 0) {
     undo();
   } else if (view === 'deck') {
     view = 'welcome';
     render('#welcome-title');
   } else if (view === 'agenda') {
-    pushScreen('edit', -1);
+    pushScreen('edit', -1, offset);
   } else if (view === 'edit') {
     showInbox(settingsOrigin);
   } else if (view === 'operations') {
-    pushScreen('transactions', -1);
+    pushScreen('transactions', -1, offset);
   } else if (view === 'empty-target') {
-    pushScreen('empty', -1);
+    pushScreen('empty', -1, offset);
   } else if (view === 'empty' && emptyVariant === 'empty') {
     view = 'main';
     render('[data-action="notifications"]');
   } else if (view === 'inbox' || view === 'transactions' || view === 'empty') {
     selectScenario('onboarding');
   } else showInbox();
-});
+  if (offset && !screenPush && !reducedMotion.matches) {
+    appPage.animate({transform: ['translateX(-12%)','translateX(0)'], opacity:[.75,1]}, {duration:180, easing:'ease-out'});
+  }
+}
+
+// Touch events let a scrollable sheet retain native scrolling until a downward pull at the top.
+function installNavigationSwipes(root) {
+  let drag;
+  let blockClick = false;
+  function start(event) {
+    blockClick = false;
+    drag = null;
+    if (moving || screenPush || gesture || event.target.closest('.notice, .completion-toast, input, select, textarea, a')) return;
+    const menu = root === menuSheet;
+    const sheet = menu ? menuSheet : event.target.closest('.welcome');
+    if (sheet ? sheet.inert || sheet.scrollTop > 0 : back.hidden || nav.hidden) return;
+    const point = event.touches ? event.touches[0] : event;
+    if (menu) {
+      const bounds = menuSheet.getBoundingClientRect();
+      if (point.clientY < bounds.top || point.clientX < bounds.left || point.clientX > bounds.right) return;
+    }
+    const panel = sheet || appPage;
+    const scale = menu ? 1 : frameScale;
+    const distance = sheet ? panel.offsetHeight : panel.offsetWidth;
+    drag = { panel, sheet, scale, distance, x: point.clientX, y: point.clientY, view, offset: 0 };
+  }
+
+  function move(event) {
+    if (!drag) return;
+    const { panel, sheet, scale, x, y } = drag;
+    const point = event.touches ? event.touches[0] : event;
+    const dx = (point.clientX - x) / scale;
+    const dy = (point.clientY - y) / scale;
+    const along = sheet ? dy : dx;
+    const across = sheet ? dx : dy;
+    if (!drag.active) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
+      if (along <= Math.abs(across) * 1.3 || sheet?.scrollTop > 0 || !event.cancelable) {
+        drag = null;
+        return;
+      }
+      drag.active = true;
+      blockClick = true;
+      cancelDemoPress();
+    }
+    if (event.cancelable) event.preventDefault();
+    drag.offset = Math.max(0, Math.min(drag.distance, along));
+    if (!reducedMotion.matches) panel.style.translate = sheet ? `0 ${drag.offset}px` : `${drag.offset}px 0`;
+  }
+
+  function finish(cancelled) {
+    const current = drag;
+    drag = null;
+    if (!current?.active) return;
+    const { panel, sheet, offset, distance } = current;
+    const from = panel.style.translate;
+    panel.style.removeProperty('translate');
+    if (!panel.isConnected || current.view !== view || screenPush || moving) return;
+    const animate = !reducedMotion.matches && panel.animate;
+    if (cancelled || offset < Math.min(92, distance * .22)) {
+      if (animate) panel.animate({translate: [from, '0px 0px']}, {duration: 160, easing: 'ease-out'});
+      return;
+    }
+    if (sheet === menuSheet) {
+      if (!animate) return closeDemoMenu();
+      const exit = panel.animate({translate: [from, '0 100%']}, {duration: 180, easing: 'ease-in'});
+      exit.onfinish = closeDemoMenu;
+    } else if (sheet) {
+      closeWelcome(offset);
+    } else {
+      goBack(offset);
+    }
+  }
+
+  root.addEventListener('touchstart', event => {
+    if (event.touches.length === 1) start(event);
+    else finish(true);
+  }, {passive: true});
+  root.addEventListener('touchmove', move, {passive: false});
+  root.addEventListener('touchend', () => finish(false));
+  root.addEventListener('touchcancel', () => finish(true));
+  root.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'touch' || event.button !== 0 || !event.isPrimary) return;
+    start(event);
+    if (!drag) return;
+    const controller = new AbortController();
+    const options = {signal: controller.signal};
+    window.addEventListener('pointermove', move, options);
+    const stop = e => {
+      controller.abort();
+      finish(e.type !== 'pointerup');
+    };
+    for (const type of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(type, stop, options);
+  });
+  root.addEventListener('selectstart', event => {
+    if (drag) event.preventDefault();
+  });
+  root.addEventListener('click', event => {
+    if (!blockClick || !event.detail) return;
+    blockClick = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+}
+
+installNavigationSwipes(appPage);
+installNavigationSwipes(menuSheet);
+
 compactAction.addEventListener('click', openOperations);
 settingsButton.addEventListener('click', () => {
   settingsOrigin = view;
