@@ -773,6 +773,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
   inset: 0;
   z-index: 2;
   animation: sheet-push 300ms cubic-bezier(.22,.74,.27,1) both;
+  overscroll-behavior-y: contain;
 }
 @keyframes sheet-push {
   from { transform: translateY(100%); }
@@ -941,7 +942,8 @@ button.dashboard-icon:hover { background: #ffffff25; }
   .demo-menu-sheet[open] { animation: sheet-push 300ms cubic-bezier(.22,.74,.27,1) both; }
   .demo-menu-sheet::backdrop {
     background: #0009;
-    animation: demo-backdrop-enter 300ms ease-out both;
+    opacity: var(--backdrop-opacity, 1);
+    animation: demo-backdrop-enter 300ms ease-out backwards;
   }
   .demo-menu-close { margin: 16px 16px 0; }
   .demo-menu-sheet .demo-sidebar {
@@ -949,9 +951,10 @@ button.dashboard-icon:hover { background: #ffffff25; }
   }
   .demo-menu-sheet .demo-variant { min-height: 44px; }
 }
+/* The opening fade changes the color. Dragging controls opacity independently. */
 @keyframes demo-backdrop-enter {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from { background-color: transparent; }
+  to { background-color: #0009; }
 }
 @media (display-mode: standalone) and (max-width: 920px) {
   :root { background: #000; }
@@ -1434,7 +1437,6 @@ button.dashboard-icon:hover { background: #ffffff25; }
   .preview-feed .inbox-card:first-child { animation-delay: calc(var(--arrival) - .9s); }
   .welcome-setup .welcome-copy { animation: intro-copy 350ms 160ms ease-out backwards; }
   .welcome-setup .welcome-illustration { animation: intro-phone 540ms 120ms cubic-bezier(.2,.8,.25,1) backwards; }
-  .welcome.is-closing { animation: sheet-push 240ms ease-in reverse both; }
 }
 @keyframes intro-phone {
   from { opacity: 0; transform: translateY(28px); }
@@ -1472,9 +1474,12 @@ button.dashboard-icon:hover { background: #ffffff25; }
   pointer-events: none;
 }
 .back-preview .transactions-action, .transactions-action.is-returning { animation: none; }
-.back-preview > .home { visibility: hidden; }
+.back-preview:not(.sheet-preview) > .home { visibility: hidden; }
+.app.sheet-preview { z-index: 1; }
+.sheet-preview > .app-page { transform-origin: center top; }
+.sheet-foreground { box-shadow: 0 -8px 28px #0004; }
 .back-foreground { box-shadow: -8px 0 24px #0005; }
-.back-preview .welcome, .welcome.is-returning:not(.is-closing),
+.back-preview .welcome, .welcome.is-returning,
 .back-preview .dashboard.is-pushed, .dashboard.is-pushed:has(+ .welcome.is-returning),
 :is(.back-preview, .welcome.is-returning) :is(.welcome-copy, .welcome-illustration) {
   animation: none;
@@ -1655,7 +1660,7 @@ let emptySleepTimer;
 let settingsOrigin = 'inbox';
 const scrollRegion = '.settings, .agenda, .inbox, .operations-page, .welcome, .deck';
 const returnScroll = new Map();
-let backSwipe;
+let navigationSwipe;
 let draft = {};
 let reviewChanges = {};
 let editing = null;
@@ -2211,9 +2216,8 @@ function paintPage(root, target, cardIndex = index) {
 }
 
 function render(focusTarget = '') {
-  clearBackSwipe();
+  clearNavigationSwipe();
   clearScreenPush();
-  appPage.querySelector(':scope > .welcome.is-closing')?.remove();
   window.clearTimeout(emptySleepTimer);
   app.querySelector('.completion-toast')?.remove();
   gesture = null;
@@ -2226,25 +2230,6 @@ function render(focusTarget = '') {
   }
   hintPending = false;
   if (focusTarget) (screen.querySelector(focusTarget) ?? back).focus({preventScroll: true});
-}
-
-function closeWelcome(offset = 0) {
-  const sheet = screen.querySelector('.welcome');
-  if (reducedMotion.matches || !sheet) {
-    showInbox();
-    return;
-  }
-  // Keep the sheet in front of the destination while it slides down.
-  sheet.inert = true;
-  sheet.classList.add('is-closing');
-  showInbox();
-  appPage.append(sheet);
-  const exit = sheet.getAnimations().find(animation => animation.animationName === 'sheet-push');
-  if (exit && offset) {
-    exit.effect.setKeyframes([{transform: 'translateY(100%)'}, {transform: `translateY(${offset}px)`}]);
-  }
-  if (exit) exit.finished.then(() => sheet.remove(), () => sheet.remove());
-  else sheet.remove();
 }
 
 function openNotifications() {
@@ -2295,6 +2280,7 @@ function resetFirstVisit() {
 }
 
 function closeDemoMenu() {
+  if (navigationSwipe?.panel === menuSheet) clearNavigationSwipe();
   if (!menuSheet.open) return;
   menuSheet.close();
   menuToggle.setAttribute('aria-expanded', 'false');
@@ -2365,6 +2351,7 @@ app.addEventListener('contextmenu', event => {
 
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) return;
+  if (navigationSwipe && !navigationSwipe.frame) clearNavigationSwipe();
   cancelDemoPress();
   hideDemoControls();
 });
@@ -2393,17 +2380,17 @@ function selectScenario(nextScenario) {
 }
 
 menuToggle.addEventListener('click', () => {
-  if (!mobileMenu.matches || menuSheet.open) return;
+  if (!mobileMenu.matches || menuSheet.open || navigationSwipe) return;
   menuSheet.showModal();
   menuToggle.setAttribute('aria-expanded', 'true');
   hideDemoControls();
 });
 menuSheet.addEventListener('click', event => {
-  if (event.target === menuSheet || event.target.closest('.demo-menu-close')) closeDemoMenu();
+  if (event.target === menuSheet || event.target.closest('.demo-menu-close')) dismissSheet(menuSheet);
 });
 menuSheet.addEventListener('cancel', event => {
   event.preventDefault();
-  closeDemoMenu();
+  dismissSheet(menuSheet);
 });
 mobileMenu.addEventListener('change', syncDemoMenu);
 syncDemoMenu();
@@ -2750,7 +2737,7 @@ function backDestination() {
 }
 
 function goBack(interactive = false) {
-  if (moving || backSwipe) return;
+  if (moving || navigationSwipe) return;
   const destination = backDestination();
   if (view === 'deck' && index > 0) return undo();
   if (view === 'edit') return showInbox(destination);
@@ -2765,57 +2752,101 @@ function goBack(interactive = false) {
   render(view === 'main' ? '[data-action="notifications"]' : view === 'welcome' ? '#welcome-title' : 'h2');
 }
 
-// Only build the layer after horizontal intent is clear. No navigation state changes
-// until release, so cancelling never has to undo a settings change or a card choice.
-function startBackSwipe() {
-  const target = backDestination();
+// The menu is already above its destination. Other transitions use an inert copy
+// until commit, leaving the live dialog, draft and scroll position intact on cancel.
+function createSwipePreview(sheet) {
   const layer = app.cloneNode(false);
   layer.classList.add('back-preview');
+  layer.classList.toggle('sheet-preview', sheet);
   layer.inert = true;
   layer.setAttribute('aria-hidden', 'true');
   const page = appPage.cloneNode(false);
   page.append(nav.cloneNode(true), screen.cloneNode(false));
-  layer.append(statusBar.cloneNode(false), page, home.cloneNode(false));
+  layer.append(statusBar.cloneNode(false), page, home.cloneNode(sheet));
   const cardIndex = view === 'deck' && index > 0 ? index - 1 : Math.min(index, examples.length - 1);
   app.append(layer);
-  paintPage(layer, target, cardIndex);
+  paintPage(layer, sheet ? 'inbox' : backDestination(), cardIndex);
   for (const element of layer.querySelectorAll('[id]')) element.removeAttribute('id');
-  appPage.classList.add('back-foreground');
-  backSwipe = { layer };
-  return backSwipe;
+  return { layer, page };
 }
 
-function positionBackSwipe(progress) {
-  appPage.style.transform = `translate3d(${progress * 100}%, 0, 0)`;
-  const { layer } = backSwipe;
-  layer.style.transform = `translate3d(${(progress - 1) * 28}%, 0, 0)`;
-  layer.style.opacity = .72 + progress * .28;
+function startNavigationSwipe(panel) {
+  const sheet = panel !== appPage;
+  let start = 0;
+  if (sheet) {
+    // A pull can interrupt the opening animation. Continue from the visible position.
+    const entry = panel.getAnimations().find(animation => animation.animationName === 'sheet-push');
+    if (entry && entry.playState !== 'finished') {
+      start = new DOMMatrixReadOnly(getComputedStyle(panel).transform).m42 / panel.offsetHeight;
+      entry.finish();
+    }
+    panel.classList.add('sheet-foreground');
+  } else {
+    panel.classList.add('back-foreground');
+  }
+  const preview = panel === menuSheet ? {} : createSwipePreview(sheet);
+  navigationSwipe = { panel, ...preview, start, progress: start };
+  return navigationSwipe;
 }
 
-function clearBackSwipe() {
-  if (!backSwipe) return;
-  cancelAnimationFrame(backSwipe.frame);
-  backSwipe.layer.remove();
-  appPage.classList.remove('back-foreground');
-  appPage.style.removeProperty('transform');
-  backSwipe = null;
+function positionNavigationSwipe(progress) {
+  const { panel, layer, page } = navigationSwipe;
+  navigationSwipe.progress = progress;
+  if (panel === appPage) {
+    panel.style.transform = `translate3d(${progress * 100}%, 0, 0)`;
+    layer.style.transform = `translate3d(${(progress - 1) * 28}%, 0, 0)`;
+  } else {
+    panel.style.translate = `0 ${progress * 100}%`;
+    if (panel === menuSheet) {
+      panel.style.setProperty('--backdrop-opacity', 1 - progress);
+      return;
+    }
+    page.style.transform = `scale(${.97 + progress * .03})`;
+  }
+  const reveal = panel === appPage ? 1 : Math.min(1, progress / .035);
+  layer.style.opacity = reveal * (.72 + progress * .28);
 }
 
-function settleBackSwipe(progress, commit) {
+function clearNavigationSwipe() {
+  if (!navigationSwipe) return;
+  const { panel, layer, frame } = navigationSwipe;
+  cancelAnimationFrame(frame);
+  layer?.remove();
+  panel.classList.remove('back-foreground', 'sheet-foreground');
+  panel.style.removeProperty(panel === appPage ? 'transform' : 'translate');
+  panel.style.removeProperty('--backdrop-opacity');
+  navigationSwipe = null;
+}
+
+function completeNavigation(panel) {
+  if (panel === appPage) goBack(true);
+  else if (panel === menuSheet) closeDemoMenu();
+  else showInbox();
+}
+
+function settleNavigationSwipe(commit) {
+  const { progress, panel } = navigationSwipe;
   const end = commit ? 1 : 0;
   const duration = reducedMotion.matches || progress === end ? 0 : 110 + 160 * Math.abs(end - progress);
   const started = performance.now();
   function tick(now) {
     const t = duration ? Math.min(1, Math.max(0, now - started) / duration) : 1;
     if (t < 1) {
-      positionBackSwipe(end + (progress - end) * (1 - t) ** 3);
-      backSwipe.frame = requestAnimationFrame(tick);
+      positionNavigationSwipe(end + (progress - end) * (1 - t) ** 3);
+      navigationSwipe.frame = requestAnimationFrame(tick);
       return;
     }
-    clearBackSwipe();
-    if (commit) goBack(true);
+    clearNavigationSwipe();
+    if (commit) completeNavigation(panel);
   }
   tick(started);
+}
+
+function dismissSheet(panel) {
+  if (navigationSwipe || !panel) return;
+  if (reducedMotion.matches) return completeNavigation(panel);
+  startNavigationSwipe(panel);
+  settleNavigationSwipe(true);
 }
 
 // Touch events let a scrollable sheet retain native scrolling until a downward pull at the top.
@@ -2823,7 +2854,7 @@ function installNavigationSwipes(root) {
   let drag;
   let blockClick = false;
   function start(event) {
-    if (backSwipe) return;
+    if (navigationSwipe) return;
     blockClick = false;
     drag = null;
     if (moving || screenPush || gesture || event.target.closest('.notice, .completion-toast, input, select, textarea, a')) return;
@@ -2842,7 +2873,7 @@ function installNavigationSwipes(root) {
   }
 
   function move(event) {
-    if (!drag || drag.view !== view || (drag.swipe && drag.swipe !== backSwipe)) return;
+    if (!drag || drag.view !== view || (drag.swipe && drag.swipe !== navigationSwipe)) return;
     const { panel, sheet, scale, x, y } = drag;
     const point = event.touches ? event.touches[0] : event;
     const dx = (point.clientX - x) / scale;
@@ -2858,40 +2889,25 @@ function installNavigationSwipes(root) {
       drag.active = true;
       blockClick = true;
       cancelDemoPress();
-      if (!sheet && !reducedMotion.matches) drag.swipe = startBackSwipe();
+      if (!reducedMotion.matches) drag.swipe = startNavigationSwipe(panel);
     }
     if (event.cancelable) event.preventDefault();
     drag.offset = Math.max(0, Math.min(drag.distance, along));
-    if (drag.swipe) positionBackSwipe(drag.offset / drag.distance);
-    else if (sheet && !reducedMotion.matches) panel.style.translate = `0 ${drag.offset}px`;
+    if (drag.swipe) {
+      positionNavigationSwipe(Math.min(1, drag.swipe.start + drag.offset / drag.distance));
+    }
   }
 
   function finish(cancelled) {
     const current = drag;
     drag = null;
     if (!current?.active) return;
-    const { panel, sheet, offset, distance, swipe } = current;
+    const { panel, offset, distance, swipe } = current;
     const commit = !cancelled && offset >= Math.min(92, distance * .22);
     if (swipe) {
-      if (swipe === backSwipe) settleBackSwipe(offset / distance, commit);
-      return;
-    }
-    const from = panel.style.translate;
-    panel.style.removeProperty('translate');
-    if (!panel.isConnected || current.view !== view || screenPush || moving) return;
-    const animate = !reducedMotion.matches && panel.animate;
-    if (!commit) {
-      if (animate) panel.animate({translate: [from, '0px 0px']}, {duration: 160, easing: 'ease-out'});
-      return;
-    }
-    if (sheet === menuSheet) {
-      if (!animate) return closeDemoMenu();
-      const exit = panel.animate({translate: [from, '0 100%']}, {duration: 180, easing: 'ease-in'});
-      exit.onfinish = closeDemoMenu;
-    } else if (sheet) {
-      closeWelcome(offset);
-    } else {
-      goBack(true);
+      if (swipe === navigationSwipe) settleNavigationSwipe(commit);
+    } else if (commit && panel.isConnected && current.view === view && !screenPush && !moving) {
+      completeNavigation(panel);
     }
   }
 
@@ -2919,7 +2935,7 @@ function installNavigationSwipes(root) {
     if (drag) event.preventDefault();
   });
   root.addEventListener('click', event => {
-    if (!backSwipe && (!blockClick || !event.detail)) return;
+    if (!navigationSwipe && (!blockClick || !event.detail)) return;
     blockClick = false;
     event.preventDefault();
     event.stopPropagation();
@@ -2967,7 +2983,7 @@ screen.addEventListener('click', event => {
     case 'restart': restart(); break;
     case 'cancel-edit': showInbox(settingsOrigin); break;
     case 'open-operations': openOperations(); break;
-    case 'close-sheet': closeWelcome(); break;
+    case 'close-sheet': dismissSheet(screen.querySelector('.welcome')); break;
     case 'skip': skipDeck(); break;
   }
 });
@@ -2976,7 +2992,7 @@ screen.addEventListener('keydown', event => {
   if (view !== 'welcome') return;
   if (event.key === 'Escape') {
     event.preventDefault();
-    closeWelcome();
+    dismissSheet(screen.querySelector('.welcome'));
     return;
   }
   if (event.key !== 'Tab') return;
@@ -3025,7 +3041,7 @@ screen.addEventListener('change', event => {
 
 screen.addEventListener('pointerdown', event => {
   const card = event.target.closest('.notice[data-depth="0"]');
-  if (!card || moving || backSwipe || gesture || event.button !== 0 || !event.isPrimary) return;
+  if (!card || moving || navigationSwipe || gesture || event.button !== 0 || !event.isPrimary) return;
   const deck = card.closest('.deck');
   const transform = getComputedStyle(card).transform;
   const pose = new DOMMatrixReadOnly(transform);
