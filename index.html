@@ -587,7 +587,7 @@ svg { display: block; flex-shrink: 0; }
   min-height: var(--settings-secondary-height);
   padding: 8px 16px;
 }
-.app[data-view="review"] .home, .app[data-view="edit"] .home {
+.app[data-view="review"] > .home, .app[data-view="edit"] > .home {
   position: absolute;
   bottom: 0;
   pointer-events: none;
@@ -1057,12 +1057,13 @@ button.dashboard-icon:hover { background: #ffffff25; }
 .nav-action { grid-area: 1 / 3; justify-self: end; margin-inline-end: 54px; }
 .nav-action img { display: block; filter: brightness(0) invert(1); }
 .app[data-view="transactions"] .status { background: transparent; }
-.app[data-view="transactions"] .nav {
+.app[data-view="transactions"] > .app-page > .nav {
   position: absolute;
   z-index: 4;
   inset: 0 0 auto;
 }
-.app[data-view="transactions"]::before {
+.app[data-view="transactions"]:not(:has(> .back-foreground))::before,
+.app[data-view="transactions"] > .back-foreground::before {
   content: "";
   position: absolute;
   inset: 0 0 auto;
@@ -1075,8 +1076,10 @@ button.dashboard-icon:hover { background: #ffffff25; }
   opacity: 0;
   pointer-events: none;
 }
-.app[data-view="transactions"][data-compact="true"]::before { opacity: 1; }
-.app[data-view="transactions"] .home {
+.app[data-view="transactions"] > .back-foreground::before { top: calc(-1 * var(--status-bar-height)); }
+.app[data-view="transactions"][data-compact="true"]::before,
+.app[data-view="transactions"][data-compact="true"] > .back-foreground::before { opacity: 1; }
+.app[data-view="transactions"] > .home {
   position: absolute;
   z-index: 5;
   inset-block-end: 0;
@@ -1459,6 +1462,25 @@ button.dashboard-icon:hover { background: #ffffff25; }
   to { opacity: 1; transform: none; }
 }
 
+.app.back-preview {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  pointer-events: none;
+}
+.back-preview .transactions-action, .transactions-action.is-returning { animation: none; }
+.back-preview > .home { visibility: hidden; }
+.back-foreground { box-shadow: -8px 0 24px #0005; }
+.back-preview .welcome, .welcome.is-returning:not(.is-closing),
+.back-preview .dashboard.is-pushed, .dashboard.is-pushed:has(+ .welcome.is-returning),
+:is(.back-preview, .welcome.is-returning) :is(.welcome-copy, .welcome-illustration) {
+  animation: none;
+}
+.back-preview .preview-feed, .back-preview .preview-feed * { animation-play-state: paused; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0.01ms !important; animation: none !important; }
   .demo-menu-sheet::backdrop { animation: none; }
@@ -1615,8 +1637,6 @@ const home = document.querySelector('.home');
 const screen = document.querySelector('#screen');
 const back = nav.querySelector('.nav-back');
 const progress = document.querySelector('.progress');
-const progressFill = progress.querySelector('.progress-fill');
-const progressCount = progress.querySelector('.progress-count');
 progress.setAttribute('aria-valuemin', '1');
 progress.setAttribute('aria-valuemax', examples.length);
 const settingsButton = nav.querySelector('[aria-label="Настройки уведомлений"]');
@@ -1633,7 +1653,9 @@ let emptyVariant = 'empty';
 let emptyOfferIndex = -1;
 let emptySleepTimer;
 let settingsOrigin = 'inbox';
-let transactionsScrollTop = 0;
+const scrollRegion = '.settings, .agenda, .inbox, .operations-page, .welcome, .deck';
+const returnScroll = new Map();
+let backSwipe;
 let draft = {};
 let reviewChanges = {};
 let editing = null;
@@ -1704,7 +1726,7 @@ function notificationAvatar(category) {
   return `<span class="avatar"><img class="${ink}" src="assets/${file}" alt="" draggable="false"></span>`;
 }
 
-function dashboardMarkup(behindSheet = false) {
+function dashboardMarkup(behindSheet = false, emptyScenario = scenario === 'empty') {
   const tabs = [
     ['tab-main.svg', 'Главная'], ['tab-payments.svg', 'Платежи'],
     ['tab-services.svg', 'Сервисы'], ['tab-chat.svg', 'Чат'], ['tab-company.svg', 'Компания'],
@@ -1720,7 +1742,7 @@ function dashboardMarkup(behindSheet = false) {
         <span class="dashboard-icon"><img src="assets/main-gift.svg" alt=""></span>
         <button type="button" class="dashboard-icon" data-action="notifications" aria-label="Центр уведомлений">
           <img src="assets/main-bell.svg" alt="">
-          ${visitedInbox || scenario === 'empty' ? '' : '<span class="bell-dot" aria-hidden="true"></span>'}
+          ${visitedInbox || emptyScenario ? '' : '<span class="bell-dot" aria-hidden="true"></span>'}
         </button>
       </div>
       <div class="dashboard-search"><img class="light-ink" src="assets/main-search.svg" alt="">Поиск</div>
@@ -1862,8 +1884,8 @@ function emptyMarkup() {
   </section>`;
 }
 
-function updateEmptyState(ring = false) {
-  const state = screen.querySelector('.empty-state');
+function updateEmptyState(ring = false, content = screen) {
+  const state = content.querySelector('.empty-state');
   if (!state) return;
   const offer = emptyOffers[emptyOfferIndex];
   const bell = state.querySelector('.empty-bell');
@@ -1878,6 +1900,7 @@ function updateEmptyState(ring = false) {
   offerButton.textContent = offer?.action ?? '';
   offerButton.hidden = !offer;
   bell.classList.remove('is-ringing');
+  if (content !== screen) return;
   window.clearTimeout(emptySleepTimer);
   if (!offer) return;
 
@@ -1905,19 +1928,20 @@ function emptyDestinationMarkup() {
   </section>`;
 }
 
-function setTransactionsCompact(compact) {
-  const footer = screen.querySelector('.transactions-footer');
+function setTransactionsCompact(compact, root = app) {
+  const compactAction = root.querySelector('.nav-action');
+  const footer = root.querySelector('.transactions-footer');
   const lowerAction = footer.querySelector('.transactions-action');
   const activeAction = compact ? lowerAction : compactAction;
   const moveFocus = document.activeElement === activeAction;
-  app.dataset.compact = String(compact);
+  root.dataset.compact = String(compact);
   compactAction.hidden = !compact;
   footer.hidden = compact;
+  if (compact) lowerAction.classList.remove('is-returning');
   if (moveFocus) (compact ? compactAction : lowerAction).focus({preventScroll: true});
 }
 
 function openOperations() {
-  transactionsScrollTop = screen.querySelector('.transactions').scrollTop;
   pushScreen('operations');
 }
 
@@ -1969,9 +1993,9 @@ function inboxMarkup(withTransactions = false) {
   </div>` : ''}`;
 }
 
-function deckMarkup() {
+function deckMarkup(cardIndex) {
   const hint = hintPending && !reducedMotion.matches;
-  const cards = examples.slice(index).map((example, depth) => `<article class="notice" data-depth="${depth}" ${depth > 0 ? 'aria-hidden="true"' : ''} ${example.id === 'meeting' ? 'data-node-id="14917:293436"' : ''} aria-label="Пример уведомления">
+  const cards = examples.slice(cardIndex).map((example, depth) => `<article class="notice" data-depth="${depth}" ${depth > 0 ? 'aria-hidden="true"' : ''} ${example.id === 'meeting' ? 'data-node-id="14917:293436"' : ''} aria-label="Пример уведомления">
     <div class="notice-copy"><h3 class="notice-title">${example.title}</h3><p class="notice-text">${example.text}</p></div>
     ${notificationAvatar(example.category)}
   </article>`).join('');
@@ -1989,7 +2013,7 @@ function deckMarkup() {
       </div>
     </div>
     <div class="deck-actions">
-      <button type="button" class="deck-save" data-action="save-partial" ${index === 0 ? 'disabled' : ''}>Сохранить выбор</button>
+      <button type="button" class="deck-save" data-action="save-partial" ${cardIndex === 0 ? 'disabled' : ''}>Сохранить выбор</button>
       <button type="button" class="deck-skip" data-action="skip" aria-label="Пропустить настройку уведомлений">Пропустить</button>
     </div>
   </div>`;
@@ -2043,9 +2067,8 @@ function calendarPreferencesChanged() {
   return preferenceNames.some(name => editing[name] !== calendarPreferences[name]);
 }
 
-function reviewMarkup() {
-  const values = currentPreferences();
-  const isEditing = view === 'edit';
+function reviewMarkup(isEditing) {
+  const values = isEditing ? editing : currentPreferences();
   const showCalendar = isEditing && scenario === 'calendar';
   const reviewTitle = isEditing ? 'Настройка уведомлений' : 'Проверь свой выбор';
   const description = isEditing
@@ -2121,70 +2144,86 @@ function welcomeMarkup() {
   </div>`;
 }
 
-function updateDeckNavigation() {
-  const isDeck = view === 'deck';
+function updateDeckNavigation(page = appPage, target = view, cardIndex = index) {
+  const progress = page.querySelector('.progress');
+  const back = page.querySelector('.nav-back');
+  const isDeck = target === 'deck';
   progress.hidden = !isDeck;
-  const previousCard = isDeck && index > 0;
-  back.setAttribute('aria-label', previousCard ? 'К предыдущему примеру' : view === 'review' ? 'Назад к карточкам' : 'Назад');
+  const previousCard = isDeck && cardIndex > 0;
+  back.setAttribute('aria-label', previousCard ? 'К предыдущему примеру' : target === 'review' ? 'Назад к карточкам' : 'Назад');
   if (isDeck) {
-    const step = index + 1;
+    const step = cardIndex + 1;
     progress.setAttribute('aria-valuenow', step);
     const stepLabel = `${step} из ${examples.length}`;
     progress.setAttribute('aria-valuetext', stepLabel);
-    progressCount.textContent = stepLabel;
-    progressFill.style.width = `${step / examples.length * 100}%`;
-    screen.querySelector('.card-category').textContent = examples[index].type;
-    const choiceLabel = screen.querySelector('.card-choice');
-    const { id } = examples[index];
-    const choice = reviewChanges[id] ?? draft[id];
+    progress.querySelector('.progress-count').textContent = stepLabel;
+    progress.querySelector('.progress-fill').style.width = `${step / examples.length * 100}%`;
+    page.querySelector('.card-category').textContent = examples[cardIndex].type;
+    const choiceLabel = page.querySelector('.card-choice');
+    const { id } = examples[cardIndex];
+    const undoing = cardIndex < index && view === 'deck';
+    const choice = undoing ? undefined : reviewChanges[id] ?? draft[id];
     choiceLabel.hidden = typeof choice !== 'boolean';
     choiceLabel.textContent = choiceLabel.hidden ? '' : `Твой выбор — ${choice ? 'получать' : 'не получать'}`;
   }
 }
 
+// The same layout is used for the live page and the inert destination of a back swipe.
+function paintPage(root, target, cardIndex = index) {
+  const page = root.querySelector(':scope > .app-page');
+  const header = page.querySelector('.nav');
+  const content = page.querySelector('.screen');
+  const isInbox = ['inbox', 'transactions', 'empty'].includes(target);
+  const isDashboard = target === 'main' || target === 'welcome';
+  const useInboxHeader = !isDashboard && target !== 'deck';
+  root.dataset.view = target;
+  root.dataset.compact = 'false';
+  header.querySelector('.nav-action').hidden = true;
+  header.dataset.variant = useInboxHeader ? 'inbox' : '';
+  header.hidden = isDashboard;
+  root.querySelector(':scope > .home').hidden = isDashboard || (scenario === 'calendar' && target === 'edit');
+  header.querySelector('.nav-settings').hidden = !isInbox;
+  const backIcon = useInboxHeader ? 'assets/inbox-back.svg' : 'assets/nav-back.svg';
+  header.querySelector('.back-icon').setAttribute('src', backIcon);
+  switch (target) {
+    case 'agenda': content.innerHTML = calendarMarkup(); break;
+    case 'main': content.innerHTML = dashboardMarkup(false, scenario === 'empty' && emptyVariant === 'empty'); break;
+    case 'welcome': content.innerHTML = welcomeMarkup(); break;
+    case 'deck': content.innerHTML = deckMarkup(cardIndex); break;
+    case 'inbox':
+    case 'transactions': content.innerHTML = inboxMarkup(target === 'transactions'); break;
+    case 'operations': content.innerHTML = operationsMarkup(); break;
+    case 'empty':
+      content.innerHTML = emptyMarkup();
+      updateEmptyState(false, content);
+      break;
+    case 'empty-target': content.innerHTML = emptyDestinationMarkup(); break;
+    default: content.innerHTML = reviewMarkup(target === 'edit');
+  }
+  updateDeckNavigation(page, target, cardIndex);
+  const scrollTop = returnScroll.get(target);
+  if (scrollTop) {
+    const scroller = content.querySelector(scrollRegion);
+    if (!scroller) return;
+    scroller.scrollTop = scrollTop;
+    if (target === 'transactions' && scroller.scrollTop > 1) setTransactionsCompact(true, root);
+  }
+}
+
 function render(focusTarget = '') {
+  clearBackSwipe();
   clearScreenPush();
   appPage.querySelector(':scope > .welcome.is-closing')?.remove();
   window.clearTimeout(emptySleepTimer);
   app.querySelector('.completion-toast')?.remove();
   gesture = null;
-  const isInbox = view === 'inbox' || view === 'transactions' || view === 'empty';
-  const useInboxHeader = isInbox || view === 'agenda' || view === 'review' || view === 'edit' || view === 'empty-target' || view === 'operations';
-  const isDashboard = view === 'main' || view === 'welcome';
-  const previousView = app.dataset.view;
-  app.dataset.view = view;
-  app.dataset.compact = 'false';
-  compactAction.hidden = true;
-  nav.dataset.variant = useInboxHeader ? 'inbox' : '';
-  nav.hidden = isDashboard;
-  home.hidden = isDashboard || (scenario === 'calendar' && view === 'edit');
-  settingsButton.hidden = !isInbox;
-  const backIcon = useInboxHeader ? 'assets/inbox-back.svg' : 'assets/nav-back.svg';
-  back.querySelector('img').setAttribute('src', backIcon);
-  switch (view) {
-    case 'agenda': screen.innerHTML = calendarMarkup(); break;
-    case 'main': screen.innerHTML = dashboardMarkup(); break;
-    case 'welcome': screen.innerHTML = welcomeMarkup(); break;
-    case 'deck': screen.innerHTML = deckMarkup(); break;
-    case 'inbox': screen.innerHTML = inboxMarkup(); break;
-    case 'transactions': {
-      screen.innerHTML = inboxMarkup(true);
-      if (previousView === 'operations') {
-        const feed = screen.querySelector('.transactions');
-        feed.scrollTop = transactionsScrollTop;
-        if (feed.scrollTop > 1) setTransactionsCompact(true);
-      }
-      break;
-    }
-    case 'operations': screen.innerHTML = operationsMarkup(); break;
-    case 'empty':
-      screen.innerHTML = emptyMarkup();
-      updateEmptyState();
-      break;
-    case 'empty-target': screen.innerHTML = emptyDestinationMarkup(); break;
-    default: screen.innerHTML = reviewMarkup();
+  const previous = app.dataset.view;
+  paintPage(app, view);
+  returnScroll.delete(view);
+  if (previous === 'deck' && view === 'welcome') screen.querySelector('.welcome').classList.add('is-returning');
+  if (view === 'transactions' && (previous === 'operations' || previous === 'edit')) {
+    screen.querySelector('.transactions-action').classList.add('is-returning');
   }
-  updateDeckNavigation();
   hintPending = false;
   if (focusTarget) (screen.querySelector(focusTarget) ?? back).focus({preventScroll: true});
 }
@@ -2239,6 +2278,7 @@ function clearDraft() {
 }
 
 function resetFirstVisit() {
+  returnScroll.clear();
   hideDemoControls();
   window.clearTimeout(swipeTimer);
   moving = false;
@@ -2330,6 +2370,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function selectScenario(nextScenario) {
+  returnScroll.clear();
   clearDraft();
   emptyOfferIndex = -1;
   window.clearTimeout(swipeTimer);
@@ -2388,7 +2429,13 @@ function clearScreenPush() {
   appPage.inert = false;
 }
 
-function pushScreen(nextView, direction = 1, offset = 0) {
+function rememberScroll() {
+  const scroller = screen.querySelector(scrollRegion);
+  if (scroller) returnScroll.set(view, scroller.scrollTop);
+}
+
+function pushScreen(nextView, direction = 1) {
+  if (direction > 0) rememberScroll();
   if (reducedMotion.matches || typeof appPage.animate !== 'function') {
     view = nextView;
     render('h2');
@@ -2396,8 +2443,7 @@ function pushScreen(nextView, direction = 1, offset = 0) {
   }
 
   const source = appPage.cloneNode(true);
-  const scrollingRegion = '.settings, .agenda, .transactions, .operations-page';
-  const outgoingScrollTop = screen.querySelector(scrollingRegion)?.scrollTop ?? 0;
+  const outgoingScrollTop = screen.querySelector(scrollRegion)?.scrollTop ?? 0;
   const statusBefore = getComputedStyle(statusBar);
   const { height, backgroundColor } = statusBefore;
   source.classList.add('screen-push-source');
@@ -2410,12 +2456,12 @@ function pushScreen(nextView, direction = 1, offset = 0) {
   view = nextView;
   render();
   appPage.before(source);
-  if (outgoingScrollTop) source.querySelector(scrollingRegion).scrollTop = outgoingScrollTop;
+  if (outgoingScrollTop) source.querySelector(scrollRegion).scrollTop = outgoingScrollTop;
   appPage.inert = true;
 
   const timing = { duration: 300, easing: 'cubic-bezier(.22,.74,.27,1)', fill: 'both' };
-  const incoming = appPage.animate({ transform: [`translateX(calc(${direction * 100}% + ${offset}px))`, 'translateX(0)'] }, timing);
-  const outgoing = source.animate({ transform: [`translateX(${offset}px)`, `translateX(${direction * -100}%)`] }, timing);
+  const incoming = appPage.animate({ transform: [`translateX(${direction * 100}%)`, 'translateX(0)'] }, timing);
+  const outgoing = source.animate({ transform: ['translateX(0)', `translateX(${direction * -100}%)`] }, timing);
   const status = statusBar.animate({
     backgroundColor: [backgroundColor, getComputedStyle(statusBar).backgroundColor],
   }, timing);
@@ -2690,33 +2736,86 @@ function save(preferences) {
 }
 
 back.addEventListener('click', () => goBack());
-function goBack(offset = 0) {
-  if (moving) return;
-  if (view === 'review') {
-    index = Math.min(index, examples.length - 1);
-    pushScreen('deck', -1, offset);
-  } else if (view === 'deck' && index > 0) {
-    undo();
-  } else if (view === 'deck') {
-    view = 'welcome';
-    render('#welcome-title');
-  } else if (view === 'agenda') {
-    pushScreen('edit', -1, offset);
-  } else if (view === 'edit') {
-    showInbox(settingsOrigin);
-  } else if (view === 'operations') {
-    pushScreen('transactions', -1, offset);
-  } else if (view === 'empty-target') {
-    pushScreen('empty', -1, offset);
-  } else if (view === 'empty' && emptyVariant === 'empty') {
-    view = 'main';
-    render('[data-action="notifications"]');
-  } else if (view === 'inbox' || view === 'transactions' || view === 'empty') {
-    selectScenario('onboarding');
-  } else showInbox();
-  if (offset && !screenPush && !reducedMotion.matches) {
-    appPage.animate({transform: ['translateX(-12%)','translateX(0)'], opacity:[.75,1]}, {duration:180, easing:'ease-out'});
+
+function backDestination() {
+  switch (view) {
+    case 'review': return 'deck';
+    case 'deck': return index > 0 ? 'deck' : 'welcome';
+    case 'agenda': return 'edit';
+    case 'edit': return settingsOrigin;
+    case 'operations': return 'transactions';
+    case 'empty-target': return 'empty';
+    default: return 'main';
   }
+}
+
+function goBack(interactive = false) {
+  if (moving || backSwipe) return;
+  const destination = backDestination();
+  if (view === 'deck' && index > 0) return undo();
+  if (view === 'edit') return showInbox(destination);
+  if (destination === 'main' && !(view === 'empty' && emptyVariant === 'empty')) {
+    return selectScenario('onboarding');
+  }
+  if (view === 'review') index = Math.min(index, examples.length - 1);
+  if (!interactive && destination !== 'main' && destination !== 'welcome') {
+    return pushScreen(destination, -1);
+  }
+  view = destination;
+  render(view === 'main' ? '[data-action="notifications"]' : view === 'welcome' ? '#welcome-title' : 'h2');
+}
+
+// Only build the layer after horizontal intent is clear. No navigation state changes
+// until release, so cancelling never has to undo a settings change or a card choice.
+function startBackSwipe() {
+  const target = backDestination();
+  const layer = app.cloneNode(false);
+  layer.classList.add('back-preview');
+  layer.inert = true;
+  layer.setAttribute('aria-hidden', 'true');
+  const page = appPage.cloneNode(false);
+  page.append(nav.cloneNode(true), screen.cloneNode(false));
+  layer.append(statusBar.cloneNode(false), page, home.cloneNode(false));
+  const cardIndex = view === 'deck' && index > 0 ? index - 1 : Math.min(index, examples.length - 1);
+  app.append(layer);
+  paintPage(layer, target, cardIndex);
+  for (const element of layer.querySelectorAll('[id]')) element.removeAttribute('id');
+  appPage.classList.add('back-foreground');
+  backSwipe = { layer };
+  return backSwipe;
+}
+
+function positionBackSwipe(progress) {
+  appPage.style.transform = `translate3d(${progress * 100}%, 0, 0)`;
+  const { layer } = backSwipe;
+  layer.style.transform = `translate3d(${(progress - 1) * 28}%, 0, 0)`;
+  layer.style.opacity = .72 + progress * .28;
+}
+
+function clearBackSwipe() {
+  if (!backSwipe) return;
+  cancelAnimationFrame(backSwipe.frame);
+  backSwipe.layer.remove();
+  appPage.classList.remove('back-foreground');
+  appPage.style.removeProperty('transform');
+  backSwipe = null;
+}
+
+function settleBackSwipe(progress, commit) {
+  const end = commit ? 1 : 0;
+  const duration = reducedMotion.matches || progress === end ? 0 : 110 + 160 * Math.abs(end - progress);
+  const started = performance.now();
+  function tick(now) {
+    const t = duration ? Math.min(1, Math.max(0, now - started) / duration) : 1;
+    if (t < 1) {
+      positionBackSwipe(end + (progress - end) * (1 - t) ** 3);
+      backSwipe.frame = requestAnimationFrame(tick);
+      return;
+    }
+    clearBackSwipe();
+    if (commit) goBack(true);
+  }
+  tick(started);
 }
 
 // Touch events let a scrollable sheet retain native scrolling until a downward pull at the top.
@@ -2724,6 +2823,7 @@ function installNavigationSwipes(root) {
   let drag;
   let blockClick = false;
   function start(event) {
+    if (backSwipe) return;
     blockClick = false;
     drag = null;
     if (moving || screenPush || gesture || event.target.closest('.notice, .completion-toast, input, select, textarea, a')) return;
@@ -2742,7 +2842,7 @@ function installNavigationSwipes(root) {
   }
 
   function move(event) {
-    if (!drag) return;
+    if (!drag || drag.view !== view || (drag.swipe && drag.swipe !== backSwipe)) return;
     const { panel, sheet, scale, x, y } = drag;
     const point = event.touches ? event.touches[0] : event;
     const dx = (point.clientX - x) / scale;
@@ -2758,22 +2858,29 @@ function installNavigationSwipes(root) {
       drag.active = true;
       blockClick = true;
       cancelDemoPress();
+      if (!sheet && !reducedMotion.matches) drag.swipe = startBackSwipe();
     }
     if (event.cancelable) event.preventDefault();
     drag.offset = Math.max(0, Math.min(drag.distance, along));
-    if (!reducedMotion.matches) panel.style.translate = sheet ? `0 ${drag.offset}px` : `${drag.offset}px 0`;
+    if (drag.swipe) positionBackSwipe(drag.offset / drag.distance);
+    else if (sheet && !reducedMotion.matches) panel.style.translate = `0 ${drag.offset}px`;
   }
 
   function finish(cancelled) {
     const current = drag;
     drag = null;
     if (!current?.active) return;
-    const { panel, sheet, offset, distance } = current;
+    const { panel, sheet, offset, distance, swipe } = current;
+    const commit = !cancelled && offset >= Math.min(92, distance * .22);
+    if (swipe) {
+      if (swipe === backSwipe) settleBackSwipe(offset / distance, commit);
+      return;
+    }
     const from = panel.style.translate;
     panel.style.removeProperty('translate');
     if (!panel.isConnected || current.view !== view || screenPush || moving) return;
     const animate = !reducedMotion.matches && panel.animate;
-    if (cancelled || offset < Math.min(92, distance * .22)) {
+    if (!commit) {
       if (animate) panel.animate({translate: [from, '0px 0px']}, {duration: 160, easing: 'ease-out'});
       return;
     }
@@ -2784,7 +2891,7 @@ function installNavigationSwipes(root) {
     } else if (sheet) {
       closeWelcome(offset);
     } else {
-      goBack(offset);
+      goBack(true);
     }
   }
 
@@ -2812,7 +2919,7 @@ function installNavigationSwipes(root) {
     if (drag) event.preventDefault();
   });
   root.addEventListener('click', event => {
-    if (!blockClick || !event.detail) return;
+    if (!backSwipe && (!blockClick || !event.detail)) return;
     blockClick = false;
     event.preventDefault();
     event.stopPropagation();
@@ -2824,6 +2931,7 @@ installNavigationSwipes(menuSheet);
 
 compactAction.addEventListener('click', openOperations);
 settingsButton.addEventListener('click', () => {
+  rememberScroll();
   settingsOrigin = view;
   editing = { ...(scenario === 'calendar' ? calendarPreferences : saved ?? defaultPreferences) };
   view = 'edit';
@@ -2917,7 +3025,7 @@ screen.addEventListener('change', event => {
 
 screen.addEventListener('pointerdown', event => {
   const card = event.target.closest('.notice[data-depth="0"]');
-  if (!card || moving || gesture || event.button !== 0 || !event.isPrimary) return;
+  if (!card || moving || backSwipe || gesture || event.button !== 0 || !event.isPrimary) return;
   const deck = card.closest('.deck');
   const transform = getComputedStyle(card).transform;
   const pose = new DOMMatrixReadOnly(transform);
