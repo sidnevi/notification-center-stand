@@ -1032,10 +1032,17 @@ button.dashboard-icon:hover { background: #ffffff25; }
   .empty-state { padding-block-end: min(144px, 14dvh); }
 }
 :root[data-home-screen] .app {
-  --status-bar-height: env(safe-area-inset-top);
+  /* Leave room for the system fade below the status bar in standalone mode. */
+  --status-bar-height: calc(env(safe-area-inset-top, 0px) + 32px);
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
+}
+:root[data-home-screen] .stage[data-demo-controls] .app {
+  --status-bar-height: calc(env(safe-area-inset-top, 0px) + 82px);
+}
+:root[data-home-screen] .stage[data-demo-controls] :is(.demo-menu-toggle, .reset-first-visit) {
+  top: calc(env(safe-area-inset-top, 0px) + 32px);
 }
 :root[data-home-screen] .stage:not([data-demo-controls]) :is(.demo-menu-toggle, .reset-first-visit) {
   display: none;
@@ -1060,7 +1067,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
   position: absolute;
   inset: 0 0 auto;
   z-index: 2;
-  height: 152px;
+  height: calc(var(--status-bar-height) + 104px);
   background: linear-gradient(180deg, #08080ad9 0%, #10101496 54%, #10101444 82%, transparent);
   -webkit-backdrop-filter: blur(17px) saturate(1.2);
   backdrop-filter: blur(17px) saturate(1.2);
@@ -1324,8 +1331,8 @@ button.dashboard-icon:hover { background: #ffffff25; }
 .welcome-illustration {
   flex: 1 0 148px;
   min-width: 0;
-  display: grid;
-  place-items: end center;
+  position: relative;
+  overflow: hidden;
   container-type: size;
   margin-block: 8px 24px;
   pointer-events: none;
@@ -1339,15 +1346,18 @@ button.dashboard-icon:hover { background: #ffffff25; }
   border-bottom: 0;
   background: #000;
   overflow: hidden;
-  transform-origin: bottom center;
-  transform: scale(.675);
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(var(--preview-scale, .675));
   mask-image: linear-gradient(
     black 52%, rgb(0 0 0 / 94%) 60%, rgb(0 0 0 / 74%) 68%,
     rgb(0 0 0 / 36%) 76%, rgb(0 0 0 / 8%) 86%, transparent 96%
   );
 }
 @supports (transform: scale(tan(atan2(1px, 2px)))) {
-  .welcome-phone { transform: scale(min(.675, tan(atan2(100cqh, 510px)), tan(atan2(100cqw, 375px)))); }
+  .welcome-phone {
+    --preview-scale: min(1, tan(atan2(100cqh, 510px)), tan(atan2(88cqw, 375px)));
+  }
 }
 .welcome-phone .status {
   height: 48px;
