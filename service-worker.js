@@ -1,7 +1,8 @@
 const scope = self.registration.scope;
 const cachePrefix = `notification-center:${scope}:`;
-const cacheName = `${cachePrefix}navigation-v24`;
+const cacheName = `${cachePrefix}navigation-v26`;
 const assets = [
+  "./snot.html",
   "./assets/account-sort.svg",
   "./assets/action-doc.svg",
   "./assets/action-more.svg",
@@ -91,7 +92,7 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET' || !request.url.startsWith(scope)) return;
 
-  if (request.mode === 'navigate') {
+  if (request.mode === 'navigate' && request.url !== new URL('snot.html', scope).href) {
     event.respondWith((async () => {
       const cached = caches.match(appShell, {cacheName}).catch(() => undefined);
       const controller = new AbortController();

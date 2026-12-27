@@ -1653,6 +1653,31 @@ button.dashboard-icon:hover { background: #ffffff25; }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation: none !important; }
   .demo-menu-sheet::backdrop { animation: none; }
 }
+
+.snot-stage { position: relative; height: 100%; overflow: hidden; background: black; container-type: inline-size; }
+.snot-stage iframe { position: absolute; inset: 0; width: 100%; height: 33.34cqw; color-scheme: light; background: transparent; border: 0; visibility: hidden; pointer-events: none; }
+.snot-stage.show iframe { visibility: visible; animation: mobile-home-snot-bounce 620ms linear both; }
+.snot-stage.ready iframe { pointer-events: auto; clip-path: inset(0 0 34%); }
+.snot-stage.show .dashboard { --home-snot-offset: 20.267cqw; animation: mobile-home-content-bounce 620ms linear both; }
+.snot-stage.closing .dashboard { animation: snot-close 220ms cubic-bezier(.2,0,0,1) both; }
+@keyframes snot-close { from { transform: translateY(20.267cqw); } to { transform: none; } }
+@keyframes mobile-home-snot-bounce {
+  0% { top: -60px; animation-timing-function: cubic-bezier(.16,1,.3,1); }
+  72% { top: 2px; animation-timing-function: cubic-bezier(.34,1.56,.64,1); }
+  86% { top: -2.5px; animation-timing-function: cubic-bezier(.2,0,0,1); }
+  94% { top: 1px; animation-timing-function: cubic-bezier(.2,0,0,1); }
+  100% { top: 0; }
+}
+@keyframes mobile-home-content-bounce {
+  0% { transform: translate3d(0, 0, 0); animation-timing-function: cubic-bezier(.16,1,.3,1); }
+  72% { transform: translate3d(0, calc(var(--home-snot-offset, 76px) + 2px), 0); animation-timing-function: cubic-bezier(.34,1.56,.64,1); }
+  86% { transform: translate3d(0, calc(var(--home-snot-offset, 76px) - 2.5px), 0); animation-timing-function: cubic-bezier(.2,0,0,1); }
+  94% { transform: translate3d(0, calc(var(--home-snot-offset, 76px) + 1px), 0); animation-timing-function: cubic-bezier(.2,0,0,1); }
+  100% { transform: translate3d(0, var(--home-snot-offset, 76px), 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snot-stage.show :is(iframe, .dashboard) { animation-duration: 0s; }
+}
 </style>
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1680,6 +1705,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
         <button type="button" class="demo-variant" data-empty-variant="cross-sell" aria-pressed="false">Корзина допродаж</button>
       </div>
       <button type="button" class="demo-link demo-subitem" data-scenario="longread" aria-pressed="false">Лонгрид уведомления</button>
+      <button type="button" class="demo-link demo-subitem" data-scenario="snot" aria-pressed="false">Snot</button>
     </div>
   </aside>
   </div>
@@ -1923,7 +1949,7 @@ function dashboardMarkup(behindSheet = false, emptyScenario = scenario === 'empt
         <span class="dashboard-icon"><img src="assets/main-gift.svg" alt=""></span>
         <button type="button" class="dashboard-icon" data-action="notifications" aria-label="Центр уведомлений">
           <img src="assets/main-bell.svg" alt="">
-          ${visitedInbox || emptyScenario ? '' : '<span class="bell-dot" aria-hidden="true"></span>'}
+          ${visitedInbox || scenario === 'snot' || emptyScenario ? '' : '<span class="bell-dot" aria-hidden="true"></span>'}
         </button>
       </div>
       <div class="dashboard-search"><img class="light-ink" src="assets/main-search.svg" alt="">Поиск</div>
@@ -2463,7 +2489,13 @@ function paintPage(root, target, cardIndex = index) {
   header.querySelector('.back-icon').setAttribute('src', backIcon);
   switch (target) {
     case 'agenda': content.innerHTML = calendarMarkup(); break;
-    case 'main': content.innerHTML = dashboardMarkup(false, scenario === 'empty' && emptyVariant === 'empty'); break;
+    case 'main': {
+      const home = dashboardMarkup(false, scenario === 'empty' && emptyVariant === 'empty');
+      content.innerHTML = scenario === 'snot'
+        ? `<div class="snot-stage">${home}<iframe title="Документы на подпись" src="./snot.html"></iframe></div>`
+        : home;
+      break;
+    }
     case 'welcome': content.innerHTML = welcomeMarkup(); break;
     case 'deck': content.innerHTML = deckMarkup(cardIndex); break;
     case 'transactions': content.innerHTML = inboxMarkup(true); break;
@@ -2695,6 +2727,18 @@ document.addEventListener('visibilitychange', () => {
   hideDemoControls();
 });
 
+window.addEventListener('message', event => {
+  const frame = app.querySelector('.snot-stage iframe');
+  if (!frame || event.origin !== location.origin || event.source !== frame.contentWindow) return;
+  const stage = frame.parentElement;
+  switch (event.data?.type) {
+    case 'snot-primed': stage.classList.add('show'); break;
+    case 'snot-ready': stage.classList.add('ready'); break;
+    case 'snot-swipe-start': stage.classList.add('closing'); break;
+    case 'snot-dismissed': stage.replaceWith(stage.querySelector('.dashboard')); break;
+  }
+});
+
 function selectScenario(nextScenario) {
   returnScroll.clear();
   clearDraft();
@@ -2709,6 +2753,7 @@ function selectScenario(nextScenario) {
   resetButton.hidden = scenario !== 'onboarding';
   closeDemoMenu();
   view = scenario === 'onboarding' ? 'main' : scenario;
+  if (scenario === 'snot') view = 'main';
   if (scenario === 'longread') view = 'inbox';
   if (scenario === 'calendar') {
     calendarConnected = false;
