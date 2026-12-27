@@ -2432,7 +2432,7 @@ function markInboxState() {
   }
 }
 
-function openInboxPicker() {
+function openInboxPicker({ fromHold = false } = {}) {
   if (!canPickInboxState() || menuSheet.open || navigationSwipe || screenPush) return;
   hideDemoControls();
   menuSheet.setAttribute('data-inbox-picker', '');
@@ -2440,6 +2440,8 @@ function openInboxPicker() {
   markInboxState();
   fitInboxPicker();
   menuSheet.showModal();
+  // Only the open dialog is interactive, so keep the WebKit switch inside it.
+  if (fromHold && menuSheet.open) lightHaptic(menuSheet);
 }
 
 function syncDemoMenu() {
@@ -2485,7 +2487,7 @@ document.addEventListener('pointerdown', event => {
     demoPress = null;
     suppressDemoPressClick = true;
     if (picker) {
-      openInboxPicker();
+      openInboxPicker({ fromHold: true });
       return;
     }
     releaseGesture(event);
@@ -2698,7 +2700,7 @@ function vibrate(ms) {
   }
 }
 
-function confirmCardChoice() {
+function lightHaptic(host = document.body) {
   if (!useSwitchFeedback) return vibrate(8);
 
   // Older WebKit can give a switch tick during a gesture. Newer versions
@@ -2707,10 +2709,10 @@ function confirmCardChoice() {
   label.hidden = true;
   label.innerHTML = '<input type="checkbox" switch tabindex="-1">';
   try {
-    document.body.append(label);
+    host.append(label);
     label.click();
   } catch {
-    // The card still advances without tactile feedback.
+    // Tactile feedback is optional for both swipes and long presses.
   } finally {
     label.remove();
   }
@@ -2742,7 +2744,7 @@ function decide(card, direction) {
     delete reviewChanges[example.id];
     draft[example.id] = direction === 'yes';
     hasSwipedInRun = true;
-    confirmCardChoice();
+    lightHaptic();
   }
 
   for (const [depth, next] of remaining.entries()) {
