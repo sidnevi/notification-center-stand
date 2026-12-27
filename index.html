@@ -200,21 +200,41 @@ svg { display: block; flex-shrink: 0; }
   text-align: center;
   pointer-events: none;
 }
+.deck-heading .screen-title, .deck-title {
+  display: grid;
+  place-items: center;
+}
 .deck-heading .screen-title {
-  margin: 0;
+  min-block-size: 2.32em;
+  margin: 0 auto;
   line-height: 1.16;
   letter-spacing: -.4px;
 }
-.card-category {
-  margin: 10px 0 0;
-  color: var(--secondary);
-  font-size: 17px;
-  line-height: 22px;
-  font-weight: 500;
-  letter-spacing: -.3px;
-  transition: opacity 160ms ease;
+.deck-heading span { grid-area: 1 / 1; }
+.card-category, .next-category { white-space: pre-line; }
+.deck-question, .next-category { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .deck:has(.notice.exiting) .deck-title {
+    animation: title-out 105ms ease-in both;
+  }
+  .deck:has(.notice.exiting) .next-category {
+    display: block;
+    animation: category-in 135ms 105ms ease-out both;
+  }
+  .deck[data-intro] .deck-question {
+    display: block;
+    animation: title-out 200ms 1.9s ease-in both;
+  }
+  .deck[data-intro] .card-category {
+    animation: category-in 260ms 2.1s cubic-bezier(.2,.8,.25,1) both;
+  }
+  @keyframes title-out {
+    to { opacity: 0; transform: translateY(-12px) scale(.97); }
+  }
+  @keyframes category-in {
+    from { opacity: 0; transform: translateY(12px) scale(.97); }
+  }
 }
-.deck:has(.notice.exiting) .card-category { opacity: 0; }
 .screen h2:focus { outline: none; }
 .deck-play {
   display: grid;
@@ -329,6 +349,21 @@ svg { display: block; flex-shrink: 0; }
   filter: brightness(.4);
 }
 .notice.exiting { z-index: 4; }
+.deck.skipping .notice.exiting {
+  transition: transform 280ms cubic-bezier(.32,0,.28,1), opacity 190ms 40ms ease-out;
+}
+.deck.skipping .swipe-glow { opacity: 0; transition: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .deck.skipping .notice[data-depth="0"] {
+    transition-duration: 200ms;
+    transition-delay: 80ms;
+  }
+  .deck.skipping .notice[data-depth="0"] :is(.notice-copy, .avatar) {
+    animation: next-notice 150ms 120ms ease-out backwards;
+  }
+  @keyframes next-notice { from { opacity: 0; } }
+}
+
 .notice.dragging { cursor: grabbing; transition: none; }
 /* The masked strip follows the corner radius without changing the card layout. */
 .notice.dragging.at-edge::after {
@@ -380,6 +415,7 @@ svg { display: block; flex-shrink: 0; }
 .avatar img { display: block; }
 .notice .avatar img { transform: scale(.75); }
 .deck.hint-active { --hint-cycle: 4200ms ease-in-out 480ms infinite; }
+.deck.hint-active[data-intro] { --hint-cycle: 4200ms ease-in-out 2360ms infinite; }
 .deck.hint-active .notice[data-depth="0"] { animation: swipe-hint var(--hint-cycle); }
 .deck.hint-active .swipe-glow.yes { animation: hint-right var(--hint-cycle); }
 .deck.hint-active .swipe-glow.no { animation: hint-left var(--hint-cycle); }
@@ -531,6 +567,14 @@ svg { display: block; flex-shrink: 0; }
   font-size: 17px;
   line-height: 20px;
   letter-spacing: -.41px;
+}
+.skipped-note {
+  display: block;
+  margin-top: 3px;
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 16px;
+  letter-spacing: 0;
 }
 .preference-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: #ffffff1a; }
 .preference-icon img { display: block; }
@@ -928,31 +972,48 @@ button.dashboard-icon:hover { background: #ffffff25; }
     background: #ffffff08;
     color: #d3d5d9;
   }
-  .demo-menu-sheet {
-    position: fixed;
-    inset: auto 0 0;
-    width: min(100%, 480px);
-    max-width: none;
-    max-height: calc(100dvh - max(16px, env(safe-area-inset-top)));
-    margin: 0 auto;
-    padding: 0;
-    border: 0;
-    border-radius: 32px 32px 0 0;
-    background: #1c1c1e;
-    color: var(--text);
-    overscroll-behavior: contain;
-  }
-  .demo-menu-sheet[open] { animation: sheet-push 300ms cubic-bezier(.22,.74,.27,1) both; }
-  .demo-menu-sheet::backdrop {
-    background: #0009;
-    opacity: var(--backdrop-opacity, 1);
-    animation: demo-backdrop-enter 300ms ease-out backwards;
-  }
-  .demo-menu-close { margin: 16px 16px 0; }
-  .demo-menu-sheet .demo-sidebar {
-    padding-block-end: max(24px, calc(env(safe-area-inset-bottom) + 12px));
-  }
   .demo-menu-sheet .demo-variant { min-height: 44px; }
+}
+.demo-menu-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: min(100%, 480px);
+  max-width: none;
+  max-height: calc(100dvh - max(16px, env(safe-area-inset-top)));
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 32px 32px 0 0;
+  background: #1c1c1e;
+  color: var(--text);
+  overscroll-behavior: contain;
+}
+.demo-menu-sheet[open] { animation: sheet-push 300ms cubic-bezier(.22,.74,.27,1) both; }
+.demo-menu-sheet::backdrop {
+  background: #0009;
+  opacity: var(--backdrop-opacity, 1);
+  animation: demo-backdrop-enter 300ms ease-out backwards;
+}
+.demo-menu-close { margin: 16px 16px 0; }
+.demo-menu-sheet .demo-sidebar {
+  padding-block-end: max(24px, calc(env(safe-area-inset-bottom) + 12px));
+}
+.app[data-view="inbox"] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.demo-menu-sheet[data-inbox-picker] #demo-menu,
+.demo-menu-sheet:not([data-inbox-picker]) .inbox-picker { display: none; }
+.demo-menu-sheet[data-inbox-picker].framed {
+  inset: auto auto var(--picker-bottom) var(--picker-left);
+  margin: 0;
+  width: var(--picker-width);
+  max-height: none;
+  scale: var(--picker-scale);
+  transform-origin: left bottom;
+  border-end-start-radius: 37px;
+  border-end-end-radius: 37px;
 }
 /* The opening fade changes the color. Dragging controls opacity independently. */
 @keyframes demo-backdrop-enter {
@@ -1564,6 +1625,16 @@ button.dashboard-icon:hover { background: #ffffff25; }
   </div>
   <dialog class="demo-menu-sheet" id="demo-menu-sheet" aria-label="Меню стенда">
     <button type="button" class="nav-back demo-menu-close" aria-label="Закрыть меню" autofocus><img class="back-icon" src="assets/intro-close.svg" alt=""></button>
+    <div class="demo-sidebar inbox-picker">
+      <span id="inbox-picker-title" hidden>Состояние ЦУ</span>
+      <div class="demo-links">
+        <button type="button" class="demo-link" data-inbox-state="empty" aria-pressed="false">
+          <span class="demo-home-icon"><img class="light-ink" src="assets/demo-menu-home.svg" alt=""></span>
+          Empty ЦУ
+        </button>
+        <button type="button" class="demo-link demo-subitem" data-inbox-state="full" aria-pressed="false">Full ЦУ</button>
+      </div>
+    </div>
   </dialog>
 </main>
 <script>
@@ -1571,8 +1642,8 @@ const preferenceGroups = [
   {
     id: 'company', title: 'По событиям компании',
     options: [
-      ['reminders', 'Списания со счёта компании', 'debit', true],
-      ['operations', 'Поступление средств', 'income', true],
+      ['reminders', 'Списания\nсо счёта компании', 'debit', true],
+      ['operations', 'Поступления средств', 'income', true],
       ['accountHold', 'Приостановление операций и аресты', 'lock'],
       ['accounting', 'Бухгалтерия', 'accounting'],
       ['critical', 'Критичные уведомления', 'critical'],
@@ -1583,7 +1654,7 @@ const preferenceGroups = [
     id: 'personal', title: 'Личные уведомления',
     options: [
       ['cardPurchases', 'Покупки по карте', 'card'],
-      ['personalDebit', 'Списания с личного счёта', 'debit', true],
+      ['personalDebit', 'Списания\nс личного счёта', 'debit', true],
       ['trafficFines', 'Штрафы ГИБДД', 'fines', true],
       ['invoices', 'Выставление счетов', 'invoice'],
       ['meeting', 'Встречи с банком', 'important'],
@@ -1630,7 +1701,7 @@ const emptyOffers = [
 ];
 const stage = document.querySelector('.stage');
 const demoMenuSlot = document.querySelector('.demo-menu-slot');
-const demoMenu = document.querySelector('.demo-sidebar');
+const demoMenu = document.querySelector('#demo-menu');
 const menuSheet = document.querySelector('.demo-menu-sheet');
 const menuToggle = document.querySelector('.demo-menu-toggle');
 const fullscreenPhoneQuery = '(max-width: 1000px) and (hover: none) and (pointer: coarse)';
@@ -1659,6 +1730,8 @@ let visitedInbox = readFirstVisit();
 let view = 'main';
 let scenario = 'onboarding';
 let emptyVariant = 'empty';
+// This switch only changes the onboarding demo, never the saved preferences.
+let inboxState = 'full';
 let emptyOfferIndex = -1;
 let emptySleepTimer;
 let settingsOrigin = 'inbox';
@@ -1671,11 +1744,10 @@ let editing = null;
 let index = 0;
 let moving = false;
 let swipeTimer;
-let pendingDeckAction;
+let saveAfterSwipe = false;
 let screenPush;
 let hintPending = false;
 let hasSwipedInRun = false;
-let hasSavedSelection = false;
 let gesture = null;
 let frameScale = 1;
 let demoControlsTimer;
@@ -1694,6 +1766,7 @@ function fitFrame() {
   const availableHeight = stage.clientHeight - parseFloat(padding.paddingTop) - parseFloat(padding.paddingBottom);
   frameScale = Math.min(1, availableWidth / phone.offsetWidth, availableHeight / phone.offsetHeight);
   stage.style.setProperty('--frame-scale', frameScale);
+  fitInboxPicker();
 }
 
 new ResizeObserver(fitFrame).observe(stage);
@@ -1859,7 +1932,7 @@ function operationsMarkup() {
 }
 
 function emptyMarkup() {
-  if (emptyVariant === 'cross-sell') {
+  if (scenario === 'empty' && emptyVariant === 'cross-sell') {
     return `<div class="empty-concept cross-sell" data-node-id="14945:134477">
       <div class="inbox">
       <h2 tabindex="-1">Важное</h2>
@@ -2008,10 +2081,16 @@ function deckMarkup(cardIndex) {
     <div class="notice-copy"><h3 class="notice-title">${example.title}</h3><p class="notice-text">${example.text}</p></div>
     ${notificationAvatar(example.category)}
   </article>`).join('');
-  return `<div class="deck${hint ? ' hint-active' : ''}" ${hint ? 'data-swipe-hint' : ''}>
+  return `<div class="deck${hint ? ' hint-active' : ''}" ${hint ? 'data-swipe-hint data-intro' : ''}>
     <header class="deck-heading">
-      <h2 class="screen-title" tabindex="-1" aria-describedby="deck-category">Присылать такие уведомления?</h2>
-      <p class="card-category" id="deck-category"></p>
+      <h2 class="screen-title" tabindex="-1" aria-describedby="deck-instruction">
+        <span class="deck-title">
+          ${hint ? '<span class="deck-question" aria-hidden="true">Присылать такие уведомления?</span>' : ''}
+          <span class="card-category"></span>
+        </span>
+        <span class="next-category" aria-hidden="true"></span>
+      </h2>
+      <p class="sr-only" id="deck-instruction">Смахни вправо, чтобы получать эти уведомления, или влево, чтобы отключить их. На клавиатуре используй стрелки вправо и влево.</p>
     </header>
     <div class="deck-play">
       <div class="swipe-zone">
@@ -2022,18 +2101,15 @@ function deckMarkup(cardIndex) {
       </div>
     </div>
     <div class="deck-actions">
-      <button type="button" class="deck-save" data-action="save-partial" ${cardIndex === 0 ? 'disabled' : ''}>Сохранить выбор</button>
-      <button type="button" class="deck-skip" data-action="skip" aria-label="Пропустить настройку уведомлений">Пропустить</button>
+      <button type="button" class="deck-save" data-action="save-partial" disabled>Сохранить выбор</button>
+      <button type="button" class="deck-skip" data-action="skip">Пропустить карточку</button>
     </div>
   </div>`;
 }
 
-function hasAnsweredAllCards() {
-  return examples.every(({id}) => Object.hasOwn(draft, id));
-}
-
+// Completing the deck must not change groups that were never shown.
 function preferenceBaseline() {
-  return saved ?? (hasAnsweredAllCards() ? emptyPreferences : defaultPreferences);
+  return saved ?? defaultPreferences;
 }
 
 function currentPreferences() {
@@ -2093,12 +2169,23 @@ function saveControl() {
 function reviewMarkup(isEditing) {
   const values = isEditing ? editing : currentPreferences();
   const showCalendar = isEditing && scenario === 'calendar';
-  const reviewTitle = isEditing ? 'Настройка уведомлений' : 'Проверь свой выбор';
-  const description = isEditing
-    ? `Включи ${showCalendar ? 'типы уведомлений' : 'уведомления'}, которые хочешь получать`
-    : hasAnsweredAllCards()
-      ? 'Все карточки пройдены. Проверь настройки перед сохранением.'
-      : 'Твои свайпы учтены. Для остальных типов показаны текущие настройки.';
+  const skipped = new Set();
+  let reviewTitle = 'Проверь свой выбор';
+  let description = 'Все карточки пройдены. Проверь настройки перед сохранением.';
+  if (isEditing) {
+    reviewTitle = 'Настройка уведомлений';
+    description = `Включи ${showCalendar ? 'типы уведомлений' : 'уведомления'}, которые хочешь получать`;
+  } else {
+    for (const { id } of examples) {
+      if (!Object.hasOwn(draft, id)) skipped.add(id);
+    }
+    if (skipped.size === examples.length) {
+      reviewTitle = 'Проверь настройки';
+      description = 'Все карточки пропущены. Настройки можно изменить здесь';
+    } else if (skipped.size) {
+      description = 'Пропуск карточки не меняет настройку';
+    }
+  }
   const groups = preferenceGroups.map(({id, title, options}) => `<section class="preference-group" aria-labelledby="preference-${id}">
     <div class="preference-group-header">
       <label>
@@ -2109,7 +2196,10 @@ function reviewMarkup(isEditing) {
     </div>
     ${options.map(([name, label, icon, muted]) => `<label class="preference">
       <span class="preference-icon${muted ? ' muted-mask' : ''}"><img src="assets/settings-${icon}.svg" alt=""></span>
-      <span>${showCalendar && name === 'operations' ? 'Поступление' : label}</span>
+      <span>
+        ${showCalendar && name === 'operations' ? 'Поступление' : label}
+        ${skipped.has(name) ? '<small class="skipped-note">Карточка пропущена</small>' : ''}
+      </span>
       <input type="checkbox" class="preference-switch" role="switch" name="${name}" ${values[name] ? 'checked' : ''}>
     </label>`).join('')}
   </section>`).join('');
@@ -2182,9 +2272,11 @@ function updateDeckNavigation(page = appPage, target = view, cardIndex = index) 
     progress.querySelector('.progress-count').textContent = stepLabel;
     progress.querySelector('.progress-fill').style.width = `${step / examples.length * 100}%`;
     page.querySelector('.card-category').textContent = examples[cardIndex].type;
+    page.querySelector('.next-category').textContent = examples[cardIndex + 1]?.type ?? '';
     const choiceLabel = page.querySelector('.card-choice');
     const { id } = examples[cardIndex];
     const undoing = cardIndex < index && view === 'deck';
+    page.querySelector('.deck-save').disabled = !Object.keys(draft).some(key => !undoing || key !== id);
     const choice = undoing ? undefined : reviewChanges[id] ?? draft[id];
     choiceLabel.hidden = typeof choice !== 'boolean';
     choiceLabel.textContent = choiceLabel.hidden ? '' : `Твой выбор — ${choice ? 'получать' : 'не получать'}`;
@@ -2213,12 +2305,16 @@ function paintPage(root, target, cardIndex = index) {
     case 'main': content.innerHTML = dashboardMarkup(false, scenario === 'empty' && emptyVariant === 'empty'); break;
     case 'welcome': content.innerHTML = welcomeMarkup(); break;
     case 'deck': content.innerHTML = deckMarkup(cardIndex); break;
-    case 'inbox':
-    case 'transactions': content.innerHTML = inboxMarkup(target === 'transactions'); break;
+    case 'transactions': content.innerHTML = inboxMarkup(true); break;
     case 'operations': content.innerHTML = operationsMarkup(); break;
+    case 'inbox':
     case 'empty':
-      content.innerHTML = emptyMarkup();
-      updateEmptyState(false, content);
+      if (target === 'empty' || (scenario === 'onboarding' && inboxState === 'empty')) {
+        content.innerHTML = emptyMarkup();
+        updateEmptyState(false, content);
+      } else {
+        content.innerHTML = inboxMarkup();
+      }
       break;
     case 'empty-target': content.innerHTML = emptyDestinationMarkup(); break;
     default: content.innerHTML = reviewMarkup(target === 'edit');
@@ -2234,6 +2330,7 @@ function paintPage(root, target, cardIndex = index) {
 }
 
 function render(focusTarget = '') {
+  cancelDemoPress();
   clearNavigationSwipe();
   clearScreenPush();
   window.clearTimeout(emptySleepTimer);
@@ -2257,6 +2354,7 @@ function openNotifications() {
     return;
   }
   if (visitedInbox) {
+    emptyOfferIndex = -1;
     clearDraft();
     pushScreen('inbox');
     return;
@@ -2275,9 +2373,8 @@ function clearDraft() {
   draft = {};
   reviewChanges = {};
   editing = null;
-  pendingDeckAction = null;
+  saveAfterSwipe = false;
   hasSwipedInRun = false;
-  hasSavedSelection = false;
   index = 0;
 }
 
@@ -2287,6 +2384,8 @@ function resetFirstVisit() {
   window.clearTimeout(swipeTimer);
   moving = false;
   visitedInbox = false;
+  inboxState = 'full';
+  emptyOfferIndex = -1;
   try {
     localStorage.removeItem(firstVisitKey);
   } catch {
@@ -2301,13 +2400,53 @@ function resetFirstVisit() {
 function closeDemoMenu() {
   if (navigationSwipe?.panel === menuSheet) clearNavigationSwipe();
   if (!menuSheet.open) return;
+  const wasPicker = menuSheet.hasAttribute('data-inbox-picker');
   menuSheet.close();
+  if (wasPicker && document.activeElement === document.body) {
+    screen.querySelector('h2')?.focus({preventScroll: true});
+  }
+  menuSheet.removeAttribute('data-inbox-picker');
+  menuSheet.removeAttribute('aria-labelledby');
+  menuSheet.classList.remove('framed');
   menuToggle.setAttribute('aria-expanded', 'false');
 }
 
+function canPickInboxState() {
+  return scenario === 'onboarding' && view === 'inbox';
+}
+
+function fitInboxPicker() {
+  if (!menuSheet.hasAttribute('data-inbox-picker')) return;
+  menuSheet.classList.toggle('framed', !fullscreenPhone.matches);
+  if (fullscreenPhone.matches) return;
+  const bounds = app.getBoundingClientRect();
+  menuSheet.style.setProperty('--picker-left', `${bounds.left}px`);
+  menuSheet.style.setProperty('--picker-bottom', `${innerHeight - bounds.bottom}px`);
+  menuSheet.style.setProperty('--picker-width', `${app.offsetWidth}px`);
+  menuSheet.style.setProperty('--picker-scale', bounds.width / app.offsetWidth);
+}
+
+function markInboxState() {
+  for (const option of menuSheet.querySelectorAll('[data-inbox-state]')) {
+    option.setAttribute('aria-pressed', String(option.dataset.inboxState === inboxState));
+  }
+}
+
+function openInboxPicker() {
+  if (!canPickInboxState() || menuSheet.open || navigationSwipe || screenPush) return;
+  hideDemoControls();
+  menuSheet.setAttribute('data-inbox-picker', '');
+  menuSheet.setAttribute('aria-labelledby', 'inbox-picker-title');
+  markInboxState();
+  fitInboxPicker();
+  menuSheet.showModal();
+}
+
 function syncDemoMenu() {
-  closeDemoMenu();
+  // Resize the inbox picker in place when the scenario sidebar changes layouts.
+  if (!menuSheet.hasAttribute('data-inbox-picker')) closeDemoMenu();
   (mobileMenu.matches ? menuSheet : demoMenuSlot).append(demoMenu);
+  fitInboxPicker();
 }
 
 function hideDemoControls() {
@@ -2325,39 +2464,50 @@ function syncHomeScreenMode() {
     fullscreenPhone.matches && (standaloneMode.matches || navigator.standalone === true));
   cancelDemoPress();
   hideDemoControls();
+  fitInboxPicker();
 }
 
 standaloneMode.addEventListener('change', syncHomeScreenMode);
 fullscreenPhone.addEventListener('change', syncHomeScreenMode);
 syncHomeScreenMode();
 
-stage.addEventListener('pointerdown', event => {
-  if (!document.documentElement.hasAttribute('data-home-screen') || !event.isPrimary) return;
+document.addEventListener('pointerdown', event => {
+  cancelDemoPress();
   suppressDemoPressClick = false;
-  if (!app.contains(event.target) || event.pointerType !== 'touch') return;
+  if (!event.isPrimary || event.button !== 0 || !app.contains(event.target)) return;
+  const picker = canPickInboxState();
+  const homeTouch = document.documentElement.hasAttribute('data-home-screen') && event.pointerType === 'touch';
+  if (!picker && !homeTouch) return;
   hideDemoControls();
-  if (event.target.closest('input, select, .completion-toast')) return;
+  if (event.target.closest('input, select, .completion-toast') || navigationSwipe || screenPush) return;
   demoPress = event;
   demoPressTimer = window.setTimeout(() => {
+    demoPress = null;
+    suppressDemoPressClick = true;
+    if (picker) {
+      openInboxPicker();
+      return;
+    }
     releaseGesture(event);
     stage.setAttribute('data-demo-controls', '');
-    suppressDemoPressClick = true;
     demoControlsTimer = window.setTimeout(hideDemoControls, 6000);
   }, 700);
 }, true);
 
-stage.addEventListener('pointermove', event => {
+document.addEventListener('pointermove', event => {
   if (demoPress?.pointerId !== event.pointerId) return;
   if (Math.hypot(event.clientX - demoPress.clientX, event.clientY - demoPress.clientY) > 10) cancelDemoPress();
 }, true);
 
 for (const type of ['pointerup', 'pointercancel']) {
-  stage.addEventListener(type, event => {
+  document.addEventListener(type, event => {
     if (demoPress?.pointerId === event.pointerId) cancelDemoPress();
   }, true);
 }
+window.addEventListener('blur', cancelDemoPress);
 
-stage.addEventListener('click', event => {
+// The finger can come up over the new dialog. Never treat that release as a choice.
+document.addEventListener('click', event => {
   if (!suppressDemoPressClick || event.detail === 0) return;
   suppressDemoPressClick = false;
   event.preventDefault();
@@ -2365,7 +2515,13 @@ stage.addEventListener('click', event => {
 }, true);
 
 app.addEventListener('contextmenu', event => {
-  if (document.documentElement.hasAttribute('data-home-screen')) event.preventDefault();
+  if (canPickInboxState() || document.documentElement.hasAttribute('data-home-screen')) event.preventDefault();
+});
+app.addEventListener('keydown', event => {
+  if (canPickInboxState() && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) {
+    event.preventDefault();
+    openInboxPicker();
+  }
 });
 
 document.addEventListener('visibilitychange', () => {
@@ -2405,7 +2561,19 @@ menuToggle.addEventListener('click', () => {
   hideDemoControls();
 });
 menuSheet.addEventListener('click', event => {
-  if (event.target === menuSheet || event.target.closest('.demo-menu-close')) dismissSheet(menuSheet);
+  const option = event.target.closest('[data-inbox-state]');
+  if (option && menuSheet.hasAttribute('data-inbox-picker') && canPickInboxState()) {
+    if (option.dataset.inboxState !== inboxState) {
+      inboxState = option.dataset.inboxState;
+      emptyOfferIndex = -1;
+      markInboxState();
+      render();
+      announcement.textContent = inboxState === 'empty' ? 'Пустой центр уведомлений' : 'Центр с уведомлениями';
+    }
+    dismissSheet(menuSheet);
+  } else if (event.target === menuSheet || event.target.closest('.demo-menu-close')) {
+    dismissSheet(menuSheet);
+  }
 });
 menuSheet.addEventListener('cancel', event => {
   event.preventDefault();
@@ -2500,20 +2668,16 @@ function showReview() {
   pushScreen('review');
 }
 
-function skipDeck() {
-  if (hasSavedSelection || hasAnsweredAllCards()) showReview();
-  else showInbox();
-}
-
 function undo() {
   if (moving || index === 0) return;
   index -= 1;
   const { id } = examples[index];
+  const hadChoice = Object.hasOwn(draft, id);
   delete draft[id];
-  delete reviewChanges[id];
+  if (hadChoice) delete reviewChanges[id];
   view = 'deck';
   render('h2');
-  announcement.textContent = `Выбор отменён. Пример ${index + 1} из ${examples.length}. ${examples[index].type}. ${examples[index].title}`;
+  announcement.textContent = `${hadChoice ? 'Выбор отменён' : 'Карточка возвращена'}. Пример ${index + 1} из ${examples.length}. ${examples[index].type}. ${examples[index].title}`;
 }
 
 function preview(card, direction) {
@@ -2553,41 +2717,46 @@ function confirmCardChoice() {
 }
 
 function decide(card, direction) {
-  if (moving || view !== 'deck') return;
+  if (!card || moving || gesture || navigationSwipe || screenPush || view !== 'deck') return;
   moving = true;
+  const skipping = direction === 'skip';
   const deck = card.closest('.deck');
   const remaining = Array.from(card.parentElement.children).slice(1);
   const example = examples[index];
   const sign = direction === 'yes' ? 1 : -1;
+  deck.classList.toggle('skipping', skipping);
   card.classList.remove('dragging');
   card.classList.add('exiting');
   card.removeAttribute('data-depth');
   card.setAttribute('aria-hidden', 'true');
-  preview(card, direction);
-  card.style.transform = `translateX(${sign * 410}px) rotate(${sign * 18}deg)`;
+  preview(card, skipping ? '' : direction);
+  card.style.transform = skipping
+    ? 'translateY(-58px) scale(.56)'
+    : `translateX(${sign * 410}px) rotate(${sign * 18}deg)`;
   card.style.opacity = '0';
 
-  // Commit once on release, before either animation completion path can run.
-  draft[example.id] = direction === 'yes';
-  delete reviewChanges[example.id];
-  hasSwipedInRun = true;
-  confirmCardChoice();
+  // An absent choice keeps the existing setting, including when revisiting a card.
+  if (skipping) {
+    delete draft[example.id];
+  } else {
+    delete reviewChanges[example.id];
+    draft[example.id] = direction === 'yes';
+    hasSwipedInRun = true;
+    confirmCardChoice();
+  }
 
   for (const [depth, next] of remaining.entries()) {
     next.dataset.depth = depth;
   }
 
   const advance = () => {
+    if (!card.isConnected) return;
     window.clearTimeout(swipeTimer);
-    const action = pendingDeckAction;
-    pendingDeckAction = null;
     index += 1;
     moving = false;
-    const answer = `${example.type}: ${direction === 'yes' ? 'получать' : 'не получать'}.`;
-    if (action === 'skip') {
-      skipDeck();
-      return;
-    }
+    const answer = skipping
+      ? `Карточка «${example.type}» пропущена. Настройка не изменилась.`
+      : `${example.type}: ${direction === 'yes' ? 'получать' : 'не получать'}.`;
     if (index === examples.length) {
       showReview();
       announcement.textContent = answer;
@@ -2595,11 +2764,15 @@ function decide(card, direction) {
       card.remove();
       remaining[0].removeAttribute('aria-hidden');
       deck.dataset.direction = '';
-      deck.querySelector('.deck-save').disabled = false;
+      deck.removeAttribute('data-intro');
+      deck.classList.remove('skipping');
       updateDeckNavigation();
       announcement.textContent = `${answer} Пример ${index + 1} из ${examples.length}. ${examples[index].type}. ${examples[index].title}`;
     }
-    if (action === 'save-partial') saveDeckSelection();
+    if (saveAfterSwipe) {
+      saveAfterSwipe = false;
+      saveDeckSelection();
+    }
   };
 
   if (reducedMotion.matches) {
@@ -2607,9 +2780,9 @@ function decide(card, direction) {
     return;
   }
   card.addEventListener('transitionend', event => {
-    if (event.target === card && event.propertyName === 'transform' && card.isConnected) advance();
+    if (event.target === card && event.propertyName === 'transform') advance();
   });
-  swipeTimer = window.setTimeout(advance, 300);
+  swipeTimer = window.setTimeout(advance, skipping ? 360 : 300);
 }
 
 function showSavedToast() {
@@ -2751,17 +2924,23 @@ function storePreferences(preferences) {
 }
 
 function saveDeckSelection() {
+  if (!Object.keys(draft).length) return;
   const updated = { ...preferenceBaseline() };
   for (const [id, choice] of Object.entries(draft)) {
     updated[id] = reviewChanges[id] ?? choice;
   }
   const status = storePreferences(updated);
-  hasSavedSelection = true;
   showSavedToast();
   announcement.textContent = status;
 }
 
 function save(preferences) {
+  // A partial save or a later edit must not change the simulated inbox.
+  if (view === 'review') {
+    inboxState = 'empty';
+    emptyOfferIndex = -1;
+    visitedInbox = true;
+  }
   const destination = view === 'edit' ? settingsOrigin : 'inbox';
   const status = storePreferences(preferences);
   showInbox(destination);
@@ -2781,7 +2960,7 @@ function backDestination() {
     case 'agenda': return 'edit';
     case 'edit': return settingsOrigin;
     case 'operations': return 'transactions';
-    case 'empty-target': return 'empty';
+    case 'empty-target': return scenario === 'onboarding' ? 'inbox' : 'empty';
     default: return 'main';
   }
 }
@@ -2926,6 +3105,7 @@ function installNavigationSwipes(root) {
 
   function move(event) {
     if (!drag || drag.view !== view || (drag.swipe && drag.swipe !== navigationSwipe)) return;
+    if (menuSheet.open && root !== menuSheet) return;
     const { panel, sheet, scale, x, y } = drag;
     const point = event.touches ? event.touches[0] : event;
     const dx = (point.clientX - x) / scale;
@@ -3000,7 +3180,7 @@ installNavigationSwipes(menuSheet);
 compactAction.addEventListener('click', openOperations);
 settingsButton.addEventListener('click', () => {
   settingsOrigin = view;
-  editing = { ...(scenario === 'calendar' ? calendarPreferences : saved ?? defaultPreferences) };
+  editing = { ...(scenario === 'calendar' ? calendarPreferences : preferenceBaseline()) };
   pushScreen('edit');
 });
 
@@ -3008,7 +3188,7 @@ screen.addEventListener('click', event => {
   const action = event.target.closest('button[data-action]')?.dataset.action;
   if (!action) return;
   if (moving) {
-    if (action === 'save-partial' || action === 'skip') pendingDeckAction ??= action;
+    if (action === 'save-partial') saveAfterSwipe = true;
     return;
   }
   switch (action) {
@@ -3034,11 +3214,17 @@ screen.addEventListener('click', event => {
     case 'cancel-edit': goBack(); break;
     case 'open-operations': openOperations(); break;
     case 'close-sheet': dismissSheet(screen.querySelector('.welcome')); break;
-    case 'skip': skipDeck(); break;
+    case 'skip': decide(screen.querySelector('.notice[data-depth="0"]'), 'skip'); break;
   }
 });
 
 screen.addEventListener('keydown', event => {
+  if (view === 'deck' && !event.altKey && !event.metaKey && !event.ctrlKey &&
+      (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
+    event.preventDefault();
+    if (!event.repeat) decide(screen.querySelector('.notice[data-depth="0"]'), event.key === 'ArrowRight' ? 'yes' : 'no');
+    return;
+  }
   if (event.target.matches('.save-confirm') && (event.key === 'Enter' || event.key === ' ')) {
     event.preventDefault();
     if (!event.repeat && !navigationSwipe && !screenPush) save(currentPreferences());
@@ -3106,6 +3292,7 @@ screen.addEventListener('pointerdown', event => {
   const pose = new DOMMatrixReadOnly(transform);
   card.style.transform = transform;
   card.classList.add('dragging');
+  deck.removeAttribute('data-intro');
   deck.classList.remove('hint-active');
   deck.classList.add('tracking');
   gesture = { card, deck, pose, pointer: event.pointerId, x: event.clientX, y: event.clientY, threshold: card.offsetWidth * .28 };
