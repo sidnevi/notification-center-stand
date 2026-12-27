@@ -1678,6 +1678,18 @@ button.dashboard-icon:hover { background: #ffffff25; }
 @media (prefers-reduced-motion: reduce) {
   .snot-stage.show :is(iframe, .dashboard) { animation-duration: 0s; }
 }
+
+.demo-menu-sheet:not([data-snot-picker]) .snot-picker,
+.demo-menu-sheet[data-snot-picker] .inbox-picker { display: none; }
+.snot-picker .demo-link { min-height: 46px; padding-inline: 16px; }
+.snot-picker [data-status]::before { content: ''; width: 16px; height: 16px; border-radius: 50%; background: var(--swatch); }
+.snot-picker [aria-pressed=true]::after { content: '✓'; margin-left: auto; }
+.snot-actions { display: flex; gap: 8px; margin-block: 12px; }
+.snot-actions button { background: #ffffff10; flex: 1; justify-content: center; }
+.snot-picker p { margin: 4px 16px 8px; font-size: 14px; color: #b6bbc3; }
+.snot-picker h2 { margin: 0 16px 12px; font-size: 22px; }
+.snot-picker [data-tilt] { color: #80b6ff; }
+.app[data-view=main]:has(.snot-stage) { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 </style>
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1750,6 +1762,22 @@ button.dashboard-icon:hover { background: #ffffff25; }
   </div>
   <dialog class="demo-menu-sheet" id="demo-menu-sheet" aria-label="Меню стенда">
     <button type="button" class="nav-back demo-menu-close" aria-label="Закрыть меню" autofocus><img class="back-icon" src="assets/intro-close.svg" alt=""></button>
+    <div class="demo-sidebar snot-picker">
+      <h2 id="snot-title">Snot</h2>
+      <div class="demo-links">
+        <button class="demo-link" data-status="waiting" style="--swatch:#9299a2">Ожидание</button>
+        <button class="demo-link" data-status="success" style="--swatch:#00d635">Успех</button>
+        <button class="demo-link" data-status="negative" style="--swatch:#ff4d4d">Негатив</button>
+        <button class="demo-link" data-status="action" style="--swatch:#66a3ff">Действие</button>
+        <button class="demo-link" data-tilt>Включить гироскоп</button>
+      </div>
+      <p role="status" id="tilt-note"></p>
+      <div class="snot-actions">
+        <button class="demo-link" data-snot-toggle></button>
+        <button class="demo-link" data-replay>Повторить</button>
+      </div>
+      <button class="demo-link" data-all-scenarios>Все сценарии</button>
+    </div>
     <div class="demo-sidebar inbox-picker">
       <span id="inbox-picker-title" hidden>Состояние ЦУ</span>
       <div class="demo-links">
@@ -2492,7 +2520,7 @@ function paintPage(root, target, cardIndex = index) {
     case 'main': {
       const home = dashboardMarkup(false, scenario === 'empty' && emptyVariant === 'empty');
       content.innerHTML = scenario === 'snot'
-        ? `<div class="snot-stage">${home}<iframe title="Документы на подпись" src="./snot.html"></iframe></div>`
+        ? `<div class="snot-stage">${home}<iframe title="Документы на подпись" data-status="${snotStatus}" data-tilt="${tiltEnabled}" src="./snot.html"></iframe></div>`
         : home;
       break;
     }
@@ -2600,9 +2628,62 @@ function closeDemoMenu() {
     screen.querySelector('h2')?.focus({preventScroll: true});
   }
   menuSheet.removeAttribute('data-inbox-picker');
+  menuSheet.removeAttribute('data-snot-picker');
   menuSheet.removeAttribute('aria-labelledby');
   menuSheet.classList.remove('framed');
   menuToggle.setAttribute('aria-expanded', 'false');
+}
+
+let snotStatus = 'waiting';
+let tiltEnabled = false;
+let tiltPending = false;
+let tiltMissing = false;
+const onSnotHome = () => scenario === 'snot' && view === 'main';
+const tiltButton = menuSheet.querySelector('[data-tilt]');
+const tiltNote = menuSheet.querySelector('#tilt-note');
+
+function openSnotPicker() {
+  if (!onSnotHome() || menuSheet.open || navigationSwipe || screenPush) return;
+  hideDemoControls();
+  menuSheet.setAttribute('data-inbox-picker', '');
+  menuSheet.setAttribute('data-snot-picker', '');
+  menuSheet.setAttribute('aria-labelledby', 'snot-title');
+  for (const button of menuSheet.querySelectorAll('.snot-picker [data-status]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.status === snotStatus));
+  }
+  menuSheet.querySelector('[data-snot-toggle]').textContent = app.querySelector('.snot-stage iframe') ? 'Скрыть' : 'Показать';
+  tiltButton.textContent = tiltEnabled ? 'Выключить гироскоп' : 'Включить гироскоп';
+  tiltNote.textContent = tiltEnabled ? 'Наклоняйте телефон. В ожидании градиент скрыт.' : 'Градиент движется при наклоне телефона.';
+  if (tiltEnabled && tiltMissing) tiltNote.textContent = 'Нет данных о наклоне. Проверьте доступ к движению на телефоне.';
+  fitInboxPicker();
+  menuSheet.showModal();
+  lightHaptic(menuSheet);
+}
+
+async function toggleTilt() {
+  if (tiltPending) return;
+  tiltPending = true;
+  try {
+    if (!tiltEnabled) {
+      const sensor = window.DeviceOrientationEvent;
+      if (!sensor) {
+        tiltNote.textContent = 'Датчик недоступен. Откройте стенд на телефоне.';
+        return;
+      }
+      if (typeof sensor.requestPermission === 'function' && await sensor.requestPermission() !== 'granted') {
+        tiltNote.textContent = 'Разрешите доступ к движению и ориентации в настройках браузера.';
+        return;
+      }
+      if (!menuSheet.hasAttribute('data-snot-picker')) return;
+      if (snotStatus === 'waiting') snotStatus = 'action';
+    }
+    tiltEnabled = !tiltEnabled;
+    selectScenario('snot');
+  } catch {
+    tiltNote.textContent = 'Не удалось включить датчик. Проверьте разрешение на доступ к движению.';
+  } finally {
+    tiltPending = false;
+  }
 }
 
 function canPickInboxState() {
@@ -2673,13 +2754,14 @@ document.addEventListener('pointerdown', event => {
   if (!event.isPrimary || event.button !== 0 || !app.contains(event.target)) return;
   const picker = canPickInboxState();
   const homeTouch = document.documentElement.hasAttribute('data-home-screen') && event.pointerType === 'touch';
-  if (!picker && !homeTouch) return;
+  if (!picker && !homeTouch && !onSnotHome()) return;
   hideDemoControls();
   if (event.target.closest('input, select, .completion-toast') || navigationSwipe || screenPush) return;
   demoPress = event;
   demoPressTimer = window.setTimeout(() => {
     demoPress = null;
     suppressDemoPressClick = true;
+    if (onSnotHome()) return openSnotPicker();
     if (picker) {
       openInboxPicker({ fromHold: true });
       return;
@@ -2711,12 +2793,13 @@ document.addEventListener('click', event => {
 }, true);
 
 app.addEventListener('contextmenu', event => {
-  if (canPickInboxState() || document.documentElement.hasAttribute('data-home-screen')) event.preventDefault();
+  if (onSnotHome() || canPickInboxState() || document.documentElement.hasAttribute('data-home-screen')) event.preventDefault();
 });
 app.addEventListener('keydown', event => {
-  if (canPickInboxState() && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) {
+  if ((onSnotHome() || canPickInboxState()) && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) {
     event.preventDefault();
-    openInboxPicker();
+    if (onSnotHome()) openSnotPicker();
+    else openInboxPicker();
   }
 });
 
@@ -2732,6 +2815,8 @@ window.addEventListener('message', event => {
   if (!frame || event.origin !== location.origin || event.source !== frame.contentWindow) return;
   const stage = frame.parentElement;
   switch (event.data?.type) {
+    case 'snot-sensor': tiltMissing = !event.data.available; break;
+    case 'snot-hold': openSnotPicker(); break;
     case 'snot-primed': stage.classList.add('show'); break;
     case 'snot-ready': stage.classList.add('ready'); break;
     case 'snot-swipe-start': stage.classList.add('closing'); break;
@@ -2771,6 +2856,25 @@ menuToggle.addEventListener('click', () => {
   hideDemoControls();
 });
 menuSheet.addEventListener('click', event => {
+  const control = event.target.closest('.snot-picker button');
+  if (control && onSnotHome()) {
+    if (control.hasAttribute('data-tilt')) return toggleTilt();
+    if (control.hasAttribute('data-all-scenarios')) {
+      closeDemoMenu();
+      if (mobileMenu.matches) menuToggle.click();
+      else demoMenu.querySelector('[data-scenario=snot]').focus();
+      return;
+    }
+    const frame = app.querySelector('.snot-stage iframe');
+    if (control.hasAttribute('data-snot-toggle') && frame) {
+      closeDemoMenu();
+      frame.contentWindow.postMessage({type:'snot-hide'}, location.origin);
+      return;
+    }
+    if (control.dataset.status) snotStatus = control.dataset.status;
+    selectScenario('snot');
+    return;
+  }
   const option = event.target.closest('[data-inbox-state]');
   if (option && menuSheet.hasAttribute('data-inbox-picker') && canPickInboxState()) {
     if (option.dataset.inboxState !== inboxState) {
@@ -3571,7 +3675,10 @@ for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
 }
 
 // Review links always open the sheet without changing the saved first visit.
-if (new URLSearchParams(location.search).get('scenario') === 'longread') {
+const reviewScenario = new URLSearchParams(location.search).get('scenario');
+if (reviewScenario === 'snot') {
+  selectScenario('snot');
+} else if (reviewScenario === 'longread') {
   selectScenario('longread');
 } else if (introVariant === 'classic' || introVariant === 'preview') {
   view = 'welcome';

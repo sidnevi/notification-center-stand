@@ -7,7 +7,7 @@
 <title>Snot · Home motion</title>
 <style>
 html, body { width: 375px; height: 125px; margin: 0; overflow: hidden; background: transparent; }
-body { position: relative; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Arial, sans-serif; touch-action: pan-y; }
+body { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; position: relative; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Arial, sans-serif; touch-action: pan-y; }
 body > svg.snot-storyboard { position: absolute; inset: 0; display: block; width: 375px; height: 125px; overflow: visible; pointer-events: none; }
 #snot-current-frame {
   transform-box: fill-box;
@@ -865,11 +865,64 @@ body > svg.snot-storyboard { position: absolute; inset: 0; display: block; width
   }
   addEventListener('resize', fit);
   fit();
+  const settings = window.frameElement?.dataset;
+  updateContent({status: settings?.status, title: liveTitle.textContent, description: liveDescription.textContent});
+  if (liveCard.dataset.status === 'action') {
+    document.getElementById('snot-event-gradient-fill').setAttribute('fill-opacity', '.52');
+  }
   requestAnimationFrame(play);
+
+  function dismiss() {
+    parent.postMessage({type: 'snot-swipe-start'}, location.origin);
+    liveCard.style.transition = reducedMotion.matches ? 'none' : 'opacity 180ms ease';
+    liveCard.style.opacity = '0';
+    setTimeout(() => parent.postMessage({type: 'snot-dismissed'}, location.origin), reducedMotion.matches ? 0 : 220);
+  }
+  addEventListener('message', event => {
+    if (event.source === parent && event.origin === location.origin && event.data?.type === 'snot-hide') dismiss();
+  });
+
+  // Use the phone's initial pose as neutral. Smooth the light, never the text or hit area.
+  if (settings?.tilt === 'true' && liveCard.dataset.status !== 'waiting') {
+    const gradient = document.getElementById('snot-event-gradient');
+    const fill = document.getElementById('snot-event-gradient-fill');
+    fill.setAttribute('fill-opacity', liveCard.dataset.status === 'action' ? '.85' : '.46');
+    let x = 263, y = 38, goalX = x, goalY = y, pose, raf = 0;
+    function flow() {
+      x += (goalX - x) * .14;
+      y += (goalY - y) * .14;
+      gradient.setAttribute('gradientTransform', `translate(${x} ${y}) rotate(90) scale(176)`);
+      raf = Math.hypot(goalX - x, goalY - y) > .3 ? requestAnimationFrame(flow) : 0;
+    }
+    let received = false;
+    const timeout = setTimeout(() => {
+      parent.postMessage({type:'snot-sensor', available:false}, location.origin);
+    }, 3000);
+    function orient({beta, gamma}) {
+      if (document.hidden || !Number.isFinite(beta) || !Number.isFinite(gamma)) return;
+      if (!received) {
+        received = true;
+        clearTimeout(timeout);
+        parent.postMessage({type:'snot-sensor', available:true}, location.origin);
+      }
+      const angle = (screen.orientation?.angle ?? window.orientation ?? 0) * Math.PI / 180;
+      const b = beta * Math.PI / 180;
+      const gx = Math.sin(gamma * Math.PI / 180) * Math.cos(b);
+      const gy = Math.sin(b);
+      const horizontal = gx * Math.cos(angle) + gy * Math.sin(angle);
+      const vertical = gy * Math.cos(angle) - gx * Math.sin(angle);
+      if (pose?.angle !== angle) pose = {horizontal, vertical, angle};
+      goalX = Math.max(34, Math.min(342, 263 + (horizontal - pose.horizontal) * 560));
+      goalY = Math.max(-35, Math.min(106, 38 + (vertical - pose.vertical) * 210));
+      if (!raf) raf = requestAnimationFrame(flow);
+    }
+    addEventListener('deviceorientation', orient);
+    document.addEventListener('visibilitychange', () => { pose = null; });
+  }
 
   const SWIPE_THRESHOLD = 64;
   const SWIPE_VELOCITY = .55;
-  let gesture = null;
+  let gesture = null, holdTimer;
 
   function beginGesture(event) {
     if (!liveCard.classList.contains('is-visible') || liveCard.classList.contains('is-dismissing')) return;
@@ -881,6 +934,13 @@ body > svg.snot-storyboard { position: absolute; inset: 0; display: block; width
       lastTime: performance.now(),
       dx: 0,
     };
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => {
+      if (!gesture) return;
+      gesture = null;
+      resetGesture();
+      parent.postMessage({type: 'snot-hold'}, location.origin);
+    }, 700);
     liveCard.setPointerCapture?.(event.pointerId);
     liveCard.classList.add('is-pressed');
     setGestureSurface(0, .95, 1);
@@ -890,6 +950,7 @@ body > svg.snot-storyboard { position: absolute; inset: 0; display: block; width
     if (!gesture || event.pointerId !== gesture.pointerId) return;
     const dx = event.clientX - gesture.startX;
     const dy = event.clientY - gesture.startY;
+    if (Math.hypot(dx, dy) > 10) clearTimeout(holdTimer);
     if (!liveCard.classList.contains('is-dragging') && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 10) {
       endGesture(event, false);
       return;
@@ -905,6 +966,7 @@ body > svg.snot-storyboard { position: absolute; inset: 0; display: block; width
   }
 
   function endGesture(event, allowDismiss = true) {
+    clearTimeout(holdTimer);
     if (!gesture || event.pointerId !== gesture.pointerId) return;
     const now = performance.now();
     const dx = event.clientX - gesture.startX;
@@ -935,6 +997,8 @@ body > svg.snot-storyboard { position: absolute; inset: 0; display: block; width
   liveCard.addEventListener('pointercancel', event => endGesture(event, false));
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      clearTimeout(holdTimer);
+      gesture = null;
       stop();
       resetGesture();
       render(last);
