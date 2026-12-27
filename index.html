@@ -841,6 +841,104 @@ button.dashboard-icon:hover { background: #ffffff25; }
 .inbox-card h3::before { content: ""; position: absolute; top: 7px; left: -10px; width: 5px; height: 5px; border-radius: 50%; background: #428bf9; }
 .inbox-card div { flex: 1; }
 .inbox-card p { margin: 0; color: #9299a2; font-size: 15px; line-height: 18px; letter-spacing: -.24px; }
+.inbox-card:has(.read-more) p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.read-more { padding: 0; margin-top: 10px; font-size: 15px; color: #66a3ff; }
+.read-more::after { content: ""; position: absolute; inset: 0; border-radius: 24px; }
+.read-more:active::after { background: #ffffff0a; }
+.inbox-card:has(.read-more:focus-visible) { outline: 2px solid #a7c5ff; }
+.read-more:focus-visible { outline: none; }
+
+/* Keep the actual feed in place while the sheet moves over it. */
+.screen:has(> .longread) { position: static; }
+.app:has(.longread) > .home { z-index: 3; pointer-events: none; }
+.app:has(.longread) > .home img { visibility: hidden; }
+.longread {
+  position: absolute;
+  inset: 0 0 calc(-1 * var(--home-bar-height));
+  z-index: 2;
+}
+.longread::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #0009;
+  opacity: var(--backdrop-opacity, 1);
+  animation: demo-backdrop-enter 300ms ease-out backwards;
+}
+.longread-sheet {
+  position: absolute;
+  inset: 12px 0 0;
+  display: flex;
+  flex-direction: column;
+  background: #1c1c1e;
+  border-radius: 38px 38px 0 0;
+  overflow: hidden;
+  animation: sheet-push 300ms cubic-bezier(.22,.74,.27,1) both;
+}
+.longread-sheet header {
+  position: relative;
+  display: grid;
+  align-items: center;
+  padding: 16px 64px;
+  min-height: 76px;
+  text-align: center;
+}
+.longread-sheet header .sheet-close { position: absolute; }
+.longread-sheet h2 { margin: 0; font-size: 19px; line-height: 22px; letter-spacing: -.35px; }
+.longread-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: 8px 20px 24px;
+  scrollbar-width: thin;
+  font-size: 17px;
+  line-height: 23px;
+  letter-spacing: -.35px;
+}
+.longread-body p { margin: 12px 0 0; }
+.longread-body .balance-change {
+  margin: 0;
+  font-size: 30px;
+  line-height: 36px;
+  letter-spacing: .1px;
+  font-weight: 750;
+  text-wrap: balance;
+}
+.longread-body h3 {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 28px 0 0;
+  font-size: 20px;
+  line-height: 24px;
+}
+.longread-body .income { color: #7ed7a7; }
+.longread-sheet .bottom-actions {
+  position: relative;
+  flex: none;
+  padding: 12px 16px calc(var(--home-bar-height) + 10px);
+}
+.longread-sheet .bottom-actions::before {
+  content: "";
+  position: absolute;
+  inset: -18px 0 100%;
+  background: linear-gradient(transparent, #1c1c1e);
+  pointer-events: none;
+}
+.longread-sheet .restart-link { min-height: 44px; padding-block: 10px; }
+@media (max-height: 520px) and (pointer: coarse) {
+  .longread-sheet { inset-block-start: 0; }
+  .longread-sheet header { min-height: 56px; padding-block: 6px; }
+  .longread-sheet header .sheet-close { top: 6px; }
+  .longread-sheet .bottom-actions { padding-block-start: 6px; gap: 0; }
+}
 
 .completion-confetti {
   position: absolute;
@@ -1581,6 +1679,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
         <button type="button" class="demo-variant" data-empty-variant="empty" aria-pressed="true">Пустой экран</button>
         <button type="button" class="demo-variant" data-empty-variant="cross-sell" aria-pressed="false">Корзина допродаж</button>
       </div>
+      <button type="button" class="demo-link demo-subitem" data-scenario="longread" aria-pressed="false">Лонгрид уведомления</button>
     </div>
   </aside>
   </div>
@@ -1861,9 +1960,12 @@ function dashboardMarkup(behindSheet = false, emptyScenario = scenario === 'empt
 const loanPayment = ['Платёж по\u00a0кредиту', 'Списали 328\u00a0303,65\u00a0₽', 'payment'];
 const paymentInformation = ['Платёж по\u00a0кредитной\u00a0линии', 'Списали 17\u00a0007\u00a0₽', 'payment'];
 
-function inboxCard([title, text, category]) {
+function inboxCard([title, text, category, longread]) {
   return `<article class="inbox-card">
-    <div><h3>${title}</h3><p>${text}</p></div>
+    <div><h3>${title}</h3><p>${text}</p>
+      ${longread ? `<button type="button" class="read-more" data-action="read" aria-haspopup="dialog"
+        aria-label="Читать полностью. ${title}">Читать полностью</button>` : ''}
+    </div>
     ${notificationAvatar(category)}
   </article>`;
 }
@@ -1892,14 +1994,23 @@ const operationCategories = {
 };
 const operationCurrency = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 });
 
-function operationResults(period, category) {
-  const groups = operationGroups
-    .filter(group => period === 'all' || group.id === period)
+function operationsFor(period, category = 'all') {
+  return operationGroups
+    .filter(group => period === 'recent' ? ['today', 'yesterday'].includes(group.id) : period === 'all' || group.id === period)
     .map(group => ({ ...group, rows: group.rows.filter(row => category === 'all' || row.category === category) }))
     .filter(group => group.rows.length);
+}
+
+function operationTotals(groups) {
   const amounts = groups.flatMap(group => group.rows.map(row => row.amount));
   const spent = amounts.reduce((total, amount) => total + Math.max(0, -amount), 0);
   const received = amounts.reduce((total, amount) => total + Math.max(0, amount), 0);
+  return { spent, received };
+}
+
+function operationResults(period, category) {
+  const groups = operationsFor(period, category);
+  const { spent, received } = operationTotals(groups);
   return `<dl class="operations-summary">
     <div><dt>Списания</dt><dd>${operationCurrency.format(spent)}</dd></div>
     <div><dt>Поступления</dt><dd>${operationCurrency.format(received)}</dd></div>
@@ -1915,11 +2026,13 @@ function operationResults(period, category) {
 }
 
 function operationsMarkup() {
+  const recent = scenario === 'longread';
   return `<section class="operations-page" aria-labelledby="operations-title">
     <h2 class="screen-title" id="operations-title" tabindex="-1">Операции</h2>
     <div class="operations-filters">
       <div class="operations-filter-wrap"><select class="operations-filter" name="period" aria-label="Период">
         <option value="all">Все даты</option>
+        ${recent ? '<option value="recent" selected>За два дня</option>' : ''}
         ${operationGroups.map(group => `<option value="${group.id}">${group.title}</option>`).join('')}
       </select></div>
       <div class="operations-filter-wrap"><select class="operations-filter" name="category" aria-label="Категория">
@@ -1927,7 +2040,7 @@ function operationsMarkup() {
         ${Object.keys(operationCategories).map(category => `<option>${category}</option>`).join('')}
       </select></div>
     </div>
-    <div class="operations-results" aria-live="polite">${operationResults('all', 'all')}</div>
+    <div class="operations-results" aria-live="polite">${operationResults(recent ? 'recent' : 'all', 'all')}</div>
   </section>`;
 }
 
@@ -2054,6 +2167,53 @@ function inboxSection(title, entries) {
   </section>`;
 }
 
+const digestTitle = 'Итоги за два дня';
+const digestLead = 'Клиенты оплатили два счёта. Больше половины расходов пришлось на кафе, остальное — на канцтовары и доставку.';
+
+function openLongread() {
+  if (screen.querySelector('.longread') || navigationSwipe || screenPush) return;
+  const { spent, received } = operationTotals(operationsFor('recent'));
+  const today = operationTotals(operationsFor('today'));
+  const yesterday = operationTotals(operationsFor('yesterday'));
+  const money = operationCurrency.format;
+  const cost = (category, period = 'recent') => money(operationTotals(operationsFor(period, category)).spent);
+  screen.insertAdjacentHTML('beforeend', `<div class="longread">
+    <section class="longread-sheet" role="dialog" aria-modal="true" aria-labelledby="digest-title">
+      <header>
+        <button type="button" class="nav-back sheet-close" data-action="close-read" aria-label="Закрыть">
+          <img class="back-icon" src="assets/intro-close.svg" alt="">
+        </button>
+        <h2 tabindex="-1" id="digest-title">${digestTitle}</h2>
+      </header>
+      <div class="longread-body" tabindex="0" role="region" aria-label="Сводка по счёту">
+        <p class="balance-change">Баланс вырос на ${money(received - spent)}</p>
+        <p>${digestLead}</p>
+        <h3>Поступления <span class="income">+${money(received)}</span></h3>
+        <p>Вчера клиент оплатил счёт на ${money(yesterday.received)}. Сегодня вы получили ещё ${money(today.received)} за поставку оборудования.</p>
+        <h3>Расходы <span>−${money(spent)}</span></h3>
+        <p>В кафе вы потратили ${cost('Кафе')}. Из них ${cost('Кафе', 'yesterday')} ушло на обед с командой, ещё ${cost('Кафе', 'today')} — на заказ в кофейне «Утро».</p>
+        <p>Бумага и канцтовары обошлись в ${cost('Покупки')}, доставка — в ${cost('Услуги')}.</p>
+        <h3>Как менялись расходы</h3>
+        <p>Вчера вы потратили ${money(yesterday.spent)}, сегодня — ${money(today.spent)}. Чтобы сравнить покупки, откройте операции и выберите категорию.</p>
+      </div>
+      <div class="bottom-actions">
+        <button type="button" class="primary" data-action="digest-operations">Посмотреть операции</button>
+        <button type="button" class="restart-link" data-action="close-read">К уведомлениям</button>
+      </div>
+    </section>
+  </div>`);
+  nav.inert = true;
+  screen.querySelector('.inbox').inert = true;
+  screen.querySelector('#digest-title').focus({ preventScroll: true });
+}
+
+function closeLongread() {
+  screen.querySelector('.longread').remove();
+  nav.inert = false;
+  screen.querySelector('.inbox').inert = false;
+  screen.querySelector('.read-more').focus({ preventScroll: true });
+}
+
 function inboxMarkup(withTransactions = false) {
   const groups = [
     ['Важное', [
@@ -2065,6 +2225,7 @@ function inboxMarkup(withTransactions = false) {
       [examples[0].title, examples[0].text, examples[0].category],
     ]],
   ];
+  if (scenario === 'longread') groups[0][1].unshift([digestTitle, digestLead, 'account', true]);
   const cards = groups.map(([title, entries]) => inboxSection(title, entries)).join('');
   return `<div class="inbox${withTransactions ? ' transactions' : ''}" data-node-id="14929:132433">
     ${withTransactions ? `<div class="transactions-content">${cards}</div>` : eventMarkup() + cards}
@@ -2333,6 +2494,7 @@ function render(focusTarget = '') {
   cancelDemoPress();
   clearNavigationSwipe();
   clearScreenPush();
+  nav.inert = false;
   window.clearTimeout(emptySleepTimer);
   app.querySelector('.completion-toast')?.remove();
   gesture = null;
@@ -2547,6 +2709,7 @@ function selectScenario(nextScenario) {
   resetButton.hidden = scenario !== 'onboarding';
   closeDemoMenu();
   view = scenario === 'onboarding' ? 'main' : scenario;
+  if (scenario === 'longread') view = 'inbox';
   if (scenario === 'calendar') {
     calendarConnected = false;
     settingsOrigin = 'inbox';
@@ -2961,7 +3124,7 @@ function backDestination() {
     case 'deck': return index > 0 ? 'deck' : 'welcome';
     case 'agenda': return 'edit';
     case 'edit': return settingsOrigin;
-    case 'operations': return 'transactions';
+    case 'operations': return scenario === 'longread' ? 'inbox' : 'transactions';
     case 'empty-target': return scenario === 'onboarding' ? 'inbox' : 'empty';
     default: return 'main';
   }
@@ -3017,7 +3180,7 @@ function startNavigationSwipe(panel) {
   } else {
     panel.classList.add('back-foreground');
   }
-  const preview = panel === menuSheet ? {} : createSwipePreview(sheet);
+  const preview = panel === menuSheet || panel.matches('.longread-sheet') ? {} : createSwipePreview(sheet);
   navigationSwipe = { panel, ...preview, start, progress: start };
   return navigationSwipe;
 }
@@ -3031,8 +3194,9 @@ function positionNavigationSwipe(progress) {
     return;
   }
   panel.style.translate = `0 ${progress * 100}%`;
-  if (panel === menuSheet) {
-    panel.style.setProperty('--backdrop-opacity', 1 - progress);
+  if (!layer) {
+    const backdrop = panel.closest('.longread') ?? panel;
+    backdrop.style.setProperty('--backdrop-opacity', 1 - progress);
     return;
   }
   page.style.transform = `scale(${.97 + progress * .03})`;
@@ -3047,13 +3211,14 @@ function clearNavigationSwipe() {
   layer?.remove();
   panel.classList.remove('back-foreground', 'sheet-foreground');
   panel.style.removeProperty(panel === appPage ? 'transform' : 'translate');
-  panel.style.removeProperty('--backdrop-opacity');
+  (panel.closest('.longread') ?? panel).style.removeProperty('--backdrop-opacity');
   navigationSwipe = null;
 }
 
 function completeNavigation(panel) {
   if (panel === appPage) goBack(true);
   else if (panel === menuSheet) closeDemoMenu();
+  else if (panel.matches('.longread-sheet')) closeLongread();
   else showInbox();
 }
 
@@ -3092,8 +3257,9 @@ function installNavigationSwipes(root) {
     drag = null;
     if (moving || screenPush || gesture || event.target.closest('.notice, .completion-toast, input, select, textarea, a')) return;
     const menu = root === menuSheet;
-    const sheet = menu ? menuSheet : event.target.closest('.welcome');
-    if (sheet ? sheet.inert || sheet.scrollTop > 0 : back.hidden || nav.hidden) return;
+    const sheet = menu ? menuSheet : event.target.closest('.welcome, .longread-sheet');
+    const scroller = event.target.closest('.longread-body') ?? sheet;
+    if (sheet ? sheet.inert || scroller.scrollTop > 0 : back.hidden || nav.hidden || nav.inert) return;
     const point = event.touches ? event.touches[0] : event;
     if (menu) {
       const bounds = menuSheet.getBoundingClientRect();
@@ -3102,7 +3268,7 @@ function installNavigationSwipes(root) {
     const panel = sheet || appPage;
     const scale = menu ? 1 : frameScale;
     const distance = sheet ? panel.offsetHeight : panel.offsetWidth;
-    drag = { panel, sheet, scale, distance, x: point.clientX, y: point.clientY, view, offset: 0 };
+    drag = { panel, sheet, scroller, scale, distance, x: point.clientX, y: point.clientY, view, offset: 0 };
   }
 
   function move(event) {
@@ -3116,7 +3282,7 @@ function installNavigationSwipes(root) {
     const across = sheet ? dx : dy;
     if (!drag.active) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
-      if (along <= Math.abs(across) * 1.3 || sheet?.scrollTop > 0 || !event.cancelable) {
+      if (along <= Math.abs(across) * 1.3 || drag.scroller?.scrollTop > 0 || !event.cancelable) {
         drag = null;
         return;
       }
@@ -3187,6 +3353,7 @@ settingsButton.addEventListener('click', () => {
 });
 
 screen.addEventListener('click', event => {
+  if (event.target.matches('.longread')) return dismissSheet(screen.querySelector('.longread-sheet'));
   const action = event.target.closest('button[data-action]')?.dataset.action;
   if (!action) return;
   if (moving) {
@@ -3195,6 +3362,12 @@ screen.addEventListener('click', event => {
   }
   switch (action) {
     case 'notifications': openNotifications(); break;
+    case 'read': openLongread(); break;
+    case 'close-read': dismissSheet(screen.querySelector('.longread-sheet')); break;
+    case 'digest-operations':
+      closeLongread();
+      openOperations();
+      break;
     case 'empty-bell':
       emptyOfferIndex = (emptyOfferIndex + 1) % emptyOffers.length;
       vibrate(12);
@@ -3232,16 +3405,17 @@ screen.addEventListener('keydown', event => {
     if (!event.repeat && !navigationSwipe && !screenPush) save(currentPreferences());
     return;
   }
-  if (view !== 'welcome') return;
+  const sheet = screen.querySelector('.welcome, .longread-sheet');
+  if (!sheet) return;
   if (event.key === 'Escape') {
     event.preventDefault();
-    dismissSheet(screen.querySelector('.welcome'));
+    dismissSheet(sheet);
     return;
   }
   if (event.key !== 'Tab') return;
-  const close = screen.querySelector('.sheet-close');
-  const last = screen.querySelector('.welcome .bottom-actions button:last-child');
-  const atStart = document.activeElement === close || document.activeElement.id === 'welcome-title';
+  const close = sheet.querySelector('.sheet-close');
+  const last = sheet.querySelector('.bottom-actions button:last-child');
+  const atStart = document.activeElement === close || document.activeElement === sheet.querySelector('h2');
   if (event.shiftKey && atStart) {
     event.preventDefault();
     last.focus();
@@ -3352,7 +3526,9 @@ for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
 }
 
 // Review links always open the sheet without changing the saved first visit.
-if (introVariant === 'classic' || introVariant === 'preview') {
+if (new URLSearchParams(location.search).get('scenario') === 'longread') {
+  selectScenario('longread');
+} else if (introVariant === 'classic' || introVariant === 'preview') {
   view = 'welcome';
   render('#welcome-title');
 } else {
