@@ -992,7 +992,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
 }
 .longread-sheet[data-step="1"] { --step: 1; }
 .longread-sheet[data-step="2"] { --step: 2; height: 100%; }
-.longread-sheet:not([data-step="2"]) .longread-body { touch-action: none; }
+.longread-sheet[data-step]:not([data-step="2"]) .longread-body { touch-action: none; }
 .longread-sheet:not([data-step="2"]) .digest-story,
 .longread-sheet.sheet-foreground .digest-story { overflow-y: hidden; }
 .longread-sheet header {
@@ -1858,21 +1858,110 @@ button.dashboard-icon:hover { background: #ffffff25; }
 @keyframes empty-destination-loading {
   to { background: #303033; }
 }
-.empty-concept {
-  position: relative;
+.basket-sizes {
+  display: flex;
+  padding: 3px;
+  background: #0003;
+  border-radius: 16px;
+}
+.basket-sizes button {
   flex: 1;
-  min-height: 0;
+  min-height: 38px;
+  border-radius: 14px;
+  font-size: 14px;
+  color: var(--secondary);
 }
-.empty-concept .inbox { overflow: visible; }
-.empty-placeholder {
+.basket-sizes [aria-pressed="true"] { background: #ffffff19; color: var(--text); }
+@media (pointer: coarse) {
+  .basket-sizes button { min-height: 44px; }
+}
+
+/* The recommendation follows the actual height of the important notifications. */
+.basket {
+  position: relative;
+  margin-top: 28px;
+  text-align: center;
+  text-wrap: balance;
+  --gather: 0;
+}
+.basket-hide {
   position: absolute;
-  inset: 328px 16px auto;
+  z-index: 1;
+  inset: 0 0 auto auto;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  height: 102px;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
 }
-.empty-placeholder span { border-radius: 24px; background: #1c1c1e; }
+.basket-hide img { width: 24px; height: 24px; padding: 4px; background: #ffffff26; border-radius: 50%; }
+.basket-wave { display: block; width: 100%; padding: 0; border-radius: 24px; }
+.basket-wave canvas {
+  display: block;
+  width: 100%;
+  height: 126px;
+  mask-image: linear-gradient(transparent, black 14% 86%, transparent);
+}
+.basket-copy { position: relative; translate: 0 calc(-34px * var(--gather)); }
+.basket-copy h3 { margin: 10px 12px; font-size: 22px; line-height: 26px; letter-spacing: -.5px; }
+.basket-faces { display: grid; }
+.basket-face {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  padding-inline: 8px;
+  opacity: calc(1 - 2 * var(--gather));
+  translate: 0 calc(-14px * var(--gather));
+}
+.basket-answer {
+  opacity: calc(2 * var(--gather) - 1);
+  translate: 0 calc(14px * (1 - var(--gather)));
+}
+.basket-face p { max-width: 310px; margin: 0; color: #b8bac2; font-size: 16px; line-height: 22px; letter-spacing: -.2px; }
+.basket-product { color: #ffda8b; font-size: 15px; font-weight: 550; }
+.basket-actions { display: flex; gap: 8px; margin-top: 6px; justify-content: center; }
+.basket-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 17px;
+  border-radius: 24px;
+  background: #29292d;
+  font-size: 15px;
+  font-weight: 500;
+}
+.basket-actions .basket-back { padding: 0; flex: none; width: 44px; }
+.basket-actions button:active { background: #3a3a3d; }
+.basket-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 28px;
+  gap: 12px;
+  padding: 6px 16px;
+  border-radius: 18px;
+  background: #1c1c1e;
+  font-size: 15px;
+}
+.basket-undo button, .basket-details a { color: #a7c5ff; min-height: 44px; }
+.basket-details a { display: inline-flex; align-items: center; text-decoration: none; }
+.basket-details ol { padding-left: 21px; margin: 0; }
+.basket-details li { padding-left: 4px; margin-bottom: 12px; }
+.basket-details li::marker { color: #ffda8b; }
+.basket-details .primary { background: #343437; color: var(--text); }
+@media (max-width: 360px), (max-height: 700px) {
+  .basket { margin-top: 16px; }
+  .basket-wave canvas { height: 94px; }
+  .basket-copy h3 { margin-block: 4px 8px; font-size: 20px; line-height: 24px; }
+  .basket-face p { font-size: 15px; line-height: 20px; }
+}
+@media (max-height: 600px) {
+  .cross-sell h2 { margin-block: 4px 16px; }
+}
 
 /* Notification onboarding · 375 × 812 reference */
 .welcome-setup {
@@ -2127,6 +2216,11 @@ button.dashboard-icon:hover { background: #ffffff25; }
       <div class="demo-variants" hidden>
         <button type="button" class="demo-variant" data-empty-variant="empty" aria-pressed="true">Пустой экран</button>
         <button type="button" class="demo-variant" data-empty-variant="cross-sell" aria-pressed="false">Корзина допродаж</button>
+        <div class="basket-sizes" role="group" aria-label="Размер бизнеса" hidden>
+          <button type="button" data-size="S" aria-label="S · Малый бизнес" aria-pressed="false">S</button>
+          <button type="button" data-size="M" aria-label="M · Средний бизнес" aria-pressed="true">M</button>
+          <button type="button" data-size="L" aria-label="L · Крупный бизнес" aria-pressed="false">L</button>
+        </div>
       </div>
       <button type="button" class="demo-link demo-subitem" data-scenario="longread" aria-pressed="false">Лонгрид уведомления</button>
       <button type="button" class="demo-link demo-subitem" data-scenario="classic-longread" aria-pressed="false">Классический лонгрид</button>
@@ -2593,16 +2687,252 @@ function operationsMarkup() {
   </section>`;
 }
 
-function emptyMarkup() {
-  if (scenario === 'empty' && emptyVariant === 'cross-sell') {
-    return `<div class="empty-concept cross-sell" data-node-id="14945:134477">
-      <div class="inbox">
-      <h2 tabindex="-1">Важное</h2>
-      <div class="inbox-cards">${[loanPayment, paymentInformation].map(inboxCard).join('')}</div>
+// Demo data only. The gesture and the next step are shared by all three sizes.
+const basketOffers = {
+  S: {
+    title: 'Предоплата за съёмку по ссылке',
+    fact: 'В прошлом месяце вы выставили 8 счетов за съёмку.',
+    product: 'Интернет-эквайринг',
+    explanation: 'Отправьте клиенту ссылку в чат. Он сможет заплатить картой или через СБП без ввода реквизитов.',
+    action: 'Что нужно для старта',
+    heading: 'Как принимать оплату по ссылке',
+    steps: [
+      'Проверьте комиссию за приём платежей и способ выдачи чеков.',
+      'Подключите интернет-эквайринг. Сайт для оплаты по ссылке не нужен.',
+      'Создайте ссылку с суммой предоплаты и отправьте клиенту в чат.',
+    ],
+    link: 'Об оплате по ссылке',
+    url: 'https://www.tbank.ru/business/online-payments/bills/',
+  },
+  M: {
+    title: 'Один реестр на 18 выплат',
+    fact: 'В прошлом месяце вы подготовили 18 отдельных платежей по зарплате.',
+    product: 'Зарплатный проект',
+    explanation: 'Суммы по каждому сотруднику можно сверить в одном списке и передать его директору на подпись.',
+    action: 'Что проверить',
+    heading: 'Перед первой выплатой',
+    steps: [
+      'Уточните, какие выплаты можно объединить в один реестр.',
+      'Сравните условия переводов в банки сотрудников.',
+      'Согласуйте, кто подготовит и подпишет реестр.',
+    ],
+    link: 'О зарплатном проекте',
+    url: 'https://www.tbank.ru/corporate/payout/salary/',
+  },
+  L: {
+    title: 'Как получить деньги до конца отсрочки',
+    fact: 'По вашему договору у покупателя есть 45 дней на оплату поставки.',
+    product: 'Факторинг',
+    explanation: 'Можно обсудить с банком финансирование поставки. Срок оплаты для покупателя при этом сохранится.',
+    action: 'Вопросы менеджеру',
+    heading: 'Что обсудить с менеджером',
+    steps: [
+      'Какие поставки подходят для финансирования и какие документы понадобятся?',
+      'Какая сумма будет доступна и в какие сроки?',
+      'Какова полная стоимость и кто несёт риск неоплаты?',
+    ],
+    link: 'Об условиях факторинга',
+    url: 'https://www.tbank.ru/corporate/factoring/',
+  },
+};
+let basketSize = 'M';
+let basketOpen = false;
+let basketHidden = false;
+
+function basketMarkup() {
+  const item = basketOffers[basketSize];
+  return `<div class="inbox cross-sell" data-node-id="14945:134477">
+    <h2 tabindex="-1">Важное</h2>
+    <div class="inbox-cards">${[loanPayment, paymentInformation].map(inboxCard).join('')}</div>
+    <section class="basket" aria-label="Рекомендация" ${basketHidden ? 'hidden' : ''}>
+      <button type="button" class="basket-hide" data-action="hide-basket" aria-label="Скрыть рекомендацию">
+        <img class="light-ink" src="assets/promo-close.svg" alt="">
+      </button>
+      <button type="button" class="basket-wave" aria-controls="basket-answer" aria-expanded="${basketOpen}" aria-label="Подробности рекомендации">
+        <canvas aria-hidden="true"></canvas>
+      </button>
+      <div class="basket-copy">
+        <h3>${item.title}</h3>
+        <div class="basket-faces">
+          <div class="basket-face basket-intro" ${basketOpen ? 'inert' : ''}>
+            <p>${item.fact}</p>
+            <div class="basket-actions">
+              <button type="button" class="basket-reveal" aria-controls="basket-answer" aria-expanded="${basketOpen}">Как это работает
+                <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h13m-5-5 5 5-5 5"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="basket-face basket-answer" id="basket-answer" ${basketOpen ? '' : 'inert'}>
+            <span class="basket-product">${item.product}</span>
+            <p>${item.explanation}</p>
+            <div class="basket-actions">
+              <button type="button" data-action="basket-details" aria-haspopup="dialog">${item.action}</button>
+              <button type="button" class="basket-back" aria-label="Свернуть рекомендацию">
+                <svg width="21" height="21" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 4-5 5 5 5M3 9h8c4 0 5.5 2 5.5 5v2"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="empty-placeholder" aria-hidden="true"><span></span><span></span></div>
-    </div>`;
+    </section>
+    <div class="basket-undo" ${basketHidden ? '' : 'hidden'}>
+      <span>Скрыли рекомендацию</span><button type="button" data-action="restore-basket">Вернуть</button>
+    </div>
+  </div>`;
+}
+
+// Gather a family of waves into a single line. No animation loop when idle.
+function drawThreads(canvas, progress, glint = 0, flare = .5) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!ctx || !w || !h) return;
+  const scale = Math.min(2.5, window.devicePixelRatio || 1);
+  if (canvas.width !== Math.round(w * scale) || canvas.height !== Math.round(h * scale)) {
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
   }
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const margin = 4 + progress * .16 * w;
+  const mid = h * (.55 - .16 * progress);
+  ctx.save();
+  ctx.translate(w / 2, mid);
+  ctx.scale(1, h / (w * .91));
+  const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, w * .46);
+  glow.addColorStop(0, `rgba(226,134,30,${.105 + .06 * glint})`);
+  glow.addColorStop(1, 'rgba(165,97,8,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(-w, -w, 2 * w, 2 * w);
+  ctx.restore();
+
+  const stroke = ctx.createLinearGradient(margin, 0, w - margin, 0);
+  for (const [offset, color] of [
+    [0, '#ffd77c00'], [.12, '#ffc34790'], [.33, '#ffb119'], [.46, '#fff2a1'],
+    [.52, '#fff9ed'], [.62, '#ffdd2d'], [.84, '#ffaf3d99'], [1, '#ffb11900'],
+  ]) stroke.addColorStop(offset, color);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = stroke;
+  const samples = Array.from({ length: 125 }, (_, i) => {
+    const u = i / 124;
+    return {
+      x: margin + u * (w - 2 * margin),
+      angle: 2 * Math.PI * u,
+      amplitude: h * Math.sin(Math.PI * u) ** 1.25,
+      pinch: glint * Math.exp(-(((u - flare) * 6) ** 2)),
+    };
+  });
+  for (let j = 0; j < 68; j++) {
+    const phase = j / 67 * 2 * Math.PI;
+    ctx.beginPath();
+    for (const { x, angle, amplitude, pinch } of samples) {
+      const wave = .84 * (.195 * Math.sin(1.34 * angle - 1.6)
+        + .225 * Math.sin(1.72 * angle + phase * .65 + .43)
+        + .11 * Math.cos(2.4 * angle + phase + glint * 1.7));
+      const thread = wave * (1 - progress) + .015 * Math.sin(phase + angle * 1.5) * progress;
+      ctx.lineTo(x, mid + amplitude * (thread * (1 - .68 * pinch) + .08 * pinch * Math.sin(phase + angle)));
+    }
+    ctx.globalAlpha = (.28 + .58 * Math.sin(phase * 2.7) ** 8) * (1 - .8 * progress);
+    ctx.lineWidth = .55 + .23 * Math.cos(phase * 3);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function mountBasket(content) {
+  const slot = content.querySelector('.basket');
+  const wave = slot.querySelector('.basket-wave');
+  const canvas = wave.querySelector('canvas');
+  let progress = Number(basketOpen);
+  let frame = 0;
+  function paint(value, glint, flare) {
+    progress = value;
+    slot.style.setProperty('--gather', value);
+    drawThreads(canvas, value, glint, flare);
+  }
+  paint(progress);
+  if (content !== screen) return; // Static preview behind the settings screen.
+  const observer = new ResizeObserver(() => paint(progress));
+  observer.observe(canvas);
+  const intro = slot.querySelector('.basket-intro');
+  const answer = slot.querySelector('.basket-answer');
+  const reveal = slot.querySelector('.basket-reveal');
+  function toggle() {
+    basketOpen = !basketOpen;
+    const moveFocus = (basketOpen ? intro : answer).contains(document.activeElement);
+    intro.inert = basketOpen;
+    answer.inert = !basketOpen;
+    wave.setAttribute('aria-expanded', basketOpen);
+    reveal.setAttribute('aria-expanded', basketOpen);
+    const next = basketOpen ? answer.querySelector('button') : reveal;
+    if (moveFocus) next.focus({ preventScroll: true });
+    const item = basketOffers[basketSize];
+    announcement.textContent = basketOpen ? item.product + '. ' + item.explanation : item.fact;
+    if (basketOpen) next.scrollIntoView({ block: 'nearest', behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+    cancelAnimationFrame(frame);
+    const target = Number(basketOpen);
+    const start = progress;
+    const begin = performance.now();
+    const duration = 310 * (1 + Math.abs(target - start));
+    function tick(now) {
+      const t = Math.max(0, (now - begin) / duration);
+      if (t >= 1 || reducedMotion.matches || slot.hidden) {
+        frame = 0;
+        paint(target);
+        return;
+      }
+      paint(start + (target - start) * (1 - (1 - t) ** 3), Math.sin(Math.PI * t), .15 + .72 * t);
+      frame = requestAnimationFrame(tick);
+    }
+    tick(begin);
+  }
+  for (const button of [wave, reveal, slot.querySelector('.basket-back')]) button.addEventListener('click', toggle);
+  wave.addEventListener('pointermove', event => {
+    if (frame || reducedMotion.matches || event.pointerType === 'touch') return;
+    const bounds = canvas.getBoundingClientRect();
+    paint(progress, .65, (event.clientX - bounds.left) / bounds.width);
+  });
+  wave.addEventListener('pointerleave', () => { if (!frame) paint(progress); });
+  return () => {
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+  };
+}
+let unmountBasket;
+
+function setBasketHidden(hidden) {
+  basketHidden = hidden;
+  screen.querySelector('.basket').hidden = hidden;
+  screen.querySelector('.basket-undo').hidden = !hidden;
+  screen.querySelector(hidden ? '[data-action="restore-basket"]' : '.basket-wave').focus();
+  announcement.textContent = hidden ? 'Скрыли рекомендацию' : 'Вернули рекомендацию';
+}
+
+function openBasketDetails(trigger) {
+  if (navigationSwipe || screenPush || screen.querySelector('.longread')) return;
+  const item = basketOffers[basketSize];
+  trigger.setAttribute('aria-expanded', 'true');
+  screen.insertAdjacentHTML('beforeend', `<div class="longread">
+    <section class="longread-sheet basket-details" role="dialog" aria-modal="true" aria-labelledby="basket-title">
+      <header>
+        <h2 tabindex="-1" id="basket-title">${item.heading}</h2>
+        <button type="button" class="longread-handle" data-action="close-longread" aria-label="Закрыть"></button>
+      </header>
+      <div class="longread-body">
+        <ol>${item.steps.map(step => `<li>${step}</li>`).join('')}</ol>
+        <a href="${item.url}" target="_blank" rel="noopener noreferrer">${item.link} ↗</a>
+      </div>
+      <div class="bottom-actions">
+        <button type="button" class="primary" data-action="close-longread">Готово</button>
+      </div>
+    </section>
+  </div>`);
+  nav.inert = true;
+  screen.querySelector('.inbox').inert = true;
+  screen.querySelector('#basket-title').focus({ preventScroll: true });
+}
+
+function emptyMarkup() {
   return `<section class="empty-state" aria-labelledby="empty-state-title" data-node-id="14961:317083">
     <div>
       <button class="empty-bell" type="button" data-action="empty-bell" aria-label="Разбудить колокольчик">
@@ -3019,7 +3349,7 @@ function closeLongread() {
   screen.querySelector('.longread').remove();
   nav.inert = false;
   screen.querySelector('.inbox').inert = false;
-  const trigger = screen.querySelector('[data-action="read"][aria-expanded="true"]');
+  const trigger = screen.querySelector('[aria-haspopup="dialog"][aria-expanded="true"]');
   trigger.removeAttribute('aria-expanded');
   trigger.focus({ preventScroll: true });
 }
@@ -3332,7 +3662,11 @@ function paintPage(root, target, cardIndex = index) {
     case 'operations': content.innerHTML = operationsMarkup(); break;
     case 'inbox':
     case 'empty':
-      if (target === 'empty' || (scenario === 'onboarding' && inboxState === 'empty')) {
+      if (target === 'empty' && scenario === 'empty' && emptyVariant === 'cross-sell') {
+        content.innerHTML = basketMarkup();
+        const cleanup = mountBasket(content);
+        if (content === screen) unmountBasket = cleanup;
+      } else if (target === 'empty' || (scenario === 'onboarding' && inboxState === 'empty')) {
         content.innerHTML = emptyMarkup();
         updateEmptyState(false, content);
       } else {
@@ -3353,6 +3687,8 @@ function paintPage(root, target, cardIndex = index) {
 }
 
 function render(focusTarget = '') {
+  unmountBasket?.();
+  unmountBasket = undefined;
   cancelDemoPress();
   clearNavigationSwipe();
   clearScreenPush();
@@ -3732,6 +4068,8 @@ window.addEventListener('message', event => {
 function selectScenario(nextScenario) {
   returnScroll.clear();
   clearDraft();
+  basketOpen = false;
+  basketHidden = false;
   emptyOfferIndex = -1;
   window.clearTimeout(swipeTimer);
   moving = false;
@@ -3741,6 +4079,13 @@ function selectScenario(nextScenario) {
     button.setAttribute('aria-pressed', String(button.dataset.scenario === scenario));
   }
   demoMenu.querySelector('.demo-variants').hidden = scenario !== 'empty';
+  demoMenu.querySelector('.basket-sizes').hidden = scenario !== 'empty' || emptyVariant !== 'cross-sell';
+  for (const button of demoMenu.querySelectorAll('[data-empty-variant]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.emptyVariant === emptyVariant));
+  }
+  for (const button of demoMenu.querySelectorAll('[data-size]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.size === basketSize));
+  }
   resetButton.hidden = scenario !== 'onboarding';
   closeDemoMenu();
   view = scenario === 'onboarding' ? 'main' : scenario;
@@ -3818,11 +4163,9 @@ syncDemoMenu();
 demoMenu.addEventListener('click', event => {
   const next = event.target.closest('button');
   if (next?.dataset.scenario) selectScenario(next.dataset.scenario);
-  if (next?.dataset.emptyVariant) {
-    emptyVariant = next.dataset.emptyVariant;
-    for (const button of demoMenu.querySelectorAll('[data-empty-variant]')) {
-      button.setAttribute('aria-pressed', String(button.dataset.emptyVariant === emptyVariant));
-    }
+  if (next?.dataset.emptyVariant || next?.dataset.size) {
+    emptyVariant = next.dataset.emptyVariant ?? 'cross-sell';
+    if (next.dataset.size) basketSize = next.dataset.size;
     selectScenario('empty');
   }
 });
@@ -3866,6 +4209,9 @@ function pushScreen(nextView) {
   view = nextView;
   render();
   app.append(source);
+  // cloneNode copies canvas dimensions but leaves its bitmap blank.
+  const threads = source.querySelector('.basket-wave canvas');
+  if (threads) drawThreads(threads, Number(basketOpen));
   if (outgoingScrollTop) source.querySelector(scrollRegion).scrollTop = outgoingScrollTop;
   appPage.inert = true;
   appPage.classList.add('back-foreground');
@@ -4493,7 +4839,7 @@ function installNavigationSwipes(root) {
     const across = sheet ? dx : dy;
     if (!drag.active) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
-      const step = panel.matches('.longread-sheet') ? Number(panel.dataset.step) : null;
+      const step = panel.matches('.longread-sheet[data-step]') ? Number(panel.dataset.step) : null;
       const resize = step !== null && (dy < 0 ? step < 2 : step > 0);
       if ((resize ? Math.abs(along) : along) <= Math.abs(across) * 1.3 || (!drag.story && drag.scroller?.scrollTop > 0) || !event.cancelable) {
         drag = null;
@@ -4598,6 +4944,9 @@ screen.addEventListener('click', event => {
     case 'notifications': openNotifications(); break;
     case 'read': openLongread(1, event.target.closest('button')); break;
     case 'sign-act': signAct(); break;
+    case 'basket-details': openBasketDetails(event.target.closest('button')); break;
+    case 'hide-basket': setBasketHidden(true); break;
+    case 'restore-basket': setBasketHidden(false); break;
     case 'close-longread': dismissSheet(screen.querySelector('.longread-sheet')); break;
     case 'digest-operations':
       closeLongread();
@@ -4765,9 +5114,14 @@ for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   screen.addEventListener(event, releaseGesture);
 }
 
-// Review links always open the sheet without changing the saved first visit.
+// Review links open a specific demo without changing the saved first visit.
 const reviewScenario = new URLSearchParams(location.search).get('scenario');
-if (reviewScenario === 'snot') {
+if (reviewScenario === 'cross-sell') {
+  const size = new URLSearchParams(location.search).get('size')?.toUpperCase();
+  if (Object.hasOwn(basketOffers, size)) basketSize = size;
+  emptyVariant = 'cross-sell';
+  selectScenario('empty');
+} else if (reviewScenario === 'snot') {
   const eventId = new URLSearchParams(location.search).get('event');
   if (Object.hasOwn(snotCases, eventId)) snotCaseId = eventId;
   selectScenario('snot');
