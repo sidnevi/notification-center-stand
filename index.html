@@ -1950,7 +1950,10 @@ button.dashboard-icon:hover { background: #ffffff25; }
 .snot-actions { display: flex; gap: 8px; margin-block: 12px; }
 .snot-actions button { background: #ffffff10; flex: 1; justify-content: center; }
 .snot-picker p { margin: 4px 16px 8px; font-size: 14px; color: #b6bbc3; }
-.snot-picker .preference { padding-inline: 8px; font-size: 15px; letter-spacing: normal; }
+.snot-picker .preference { position: relative; padding-inline: 8px; font-size: 15px; letter-spacing: normal; }
+.snot-picker #tilt-label::before { content: ''; position: absolute; inset: 0; cursor: pointer; }
+.snot-picker .preference-switch, #tilt-retry { position: relative; }
+#tilt-retry { padding: 0; color: #80b6ff; text-align: left; font-size: 13px; line-height: 20px; }
 .snot-picker .preference-icon { border-radius: 50%; background: #ffffff0d; color: #80b6ff; }
 .snot-picker .preference-switch:disabled { opacity: .6; }
 .snot-picker [data-all-scenarios] { width: 100%; }
@@ -2059,7 +2062,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
         <button class="demo-link" data-status="negative" style="--swatch:#ff4d4d">Негатив</button>
         <button class="demo-link" data-status="action" style="--swatch:#66a3ff">Действие</button>
       </div>
-      <label class="preference">
+      <div class="preference">
         <span class="preference-icon" aria-hidden="true">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <g transform="rotate(25 12 12)"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></g>
@@ -2067,11 +2070,12 @@ button.dashboard-icon:hover { background: #ffffff25; }
           </svg>
         </span>
         <span>
-          <span id="tilt-label">Гироскоп</span>
+          <label id="tilt-label" for="tilt-switch">Гироскоп</label>
           <small class="skipped-note" role="status" id="tilt-note"></small>
+          <button type="button" id="tilt-retry" hidden>Разрешить доступ к движению</button>
         </span>
-        <input type="checkbox" class="preference-switch" role="switch" aria-labelledby="tilt-label" aria-describedby="tilt-note" data-tilt>
-      </label>
+        <input type="checkbox" class="preference-switch" role="switch" id="tilt-switch" aria-describedby="tilt-note" data-tilt>
+      </div>
       <div class="snot-actions">
         <button class="demo-link" data-snot-toggle></button>
         <button class="demo-link" data-replay>Повторить</button>
@@ -2151,6 +2155,7 @@ const defaultPreferences = Object.fromEntries(preferenceNames.map(name => [name,
 const storageKey = 'notification-center-onboarding-demo-v1';
 const calendarStorageKey = 'notification-center-calendar-demo-v1';
 const firstVisitKey = 'notification-center-first-visit-v1';
+const tiltStorageKey = 'notification-center-snot-tilt-v1';
 const emptyOffers = [
   { heading: 'Сгонять в Калининград?', action: 'Найти билеты', destination: 'Билеты в Калининград', nodeId: '14961:317073' },
   { heading: 'Придумать планы на вечер?', action: 'Глянуть афишу', destination: 'Афиша', nodeId: '14961:317078' },
@@ -2182,7 +2187,7 @@ const announcement = document.querySelector('#announcement');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let saved = readSaved(storageKey);
 let calendarPreferences = readSaved(calendarStorageKey) ?? { ...emptyPreferences, reminders: true };
-let visitedInbox = readFirstVisit();
+let visitedInbox = readFlag(firstVisitKey);
 let view = 'main';
 let scenario = 'onboarding';
 let emptyVariant = 'empty';
@@ -2230,9 +2235,9 @@ new ResizeObserver(fitFrame).observe(stage);
 fullscreenPhone.addEventListener('change', fitFrame);
 fitFrame();
 
-function readFirstVisit() {
+function readFlag(key) {
   try {
-    return localStorage.getItem(firstVisitKey) === '1';
+    return localStorage.getItem(key) === '1';
   } catch {
     return false;
   }
@@ -3220,11 +3225,12 @@ const snotPreviews = {
 };
 let snotCaseId = 'qr';
 let snotStatus = 'waiting';
-let tiltEnabled = false;
+let tiltEnabled = readFlag(tiltStorageKey);
 let tiltMissing = false;
 const onSnotHome = () => scenario === 'snot' && view === 'main';
 const tiltSwitch = menuSheet.querySelector('[data-tilt]');
 const tiltNote = menuSheet.querySelector('#tilt-note');
+const tiltRetry = menuSheet.querySelector('#tilt-retry');
 
 function showSnotStage(stage) {
   for (const tab of menuSheet.querySelectorAll('.snot-tabs button')) {
@@ -3252,10 +3258,13 @@ function markSnotStatus() {
 }
 
 function updateTiltNote() {
+  tiltRetry.hidden = true;
   if (tiltEnabled && !snotCaseId && snotStatus === 'waiting') {
     tiltNote.textContent = 'В ожидании градиент скрыт';
   } else if (tiltEnabled && tiltMissing) {
-    tiltNote.textContent = 'Нет данных о наклоне. Проверьте доступ к движению.';
+    // A saved preference cannot grant sensor access. Retry only on an explicit tap.
+    tiltRetry.hidden = typeof window.DeviceOrientationEvent?.requestPermission !== 'function';
+    tiltNote.textContent = tiltRetry.hidden ? 'Нет данных о наклоне. Проверьте доступ к движению.' : '';
   } else {
     tiltNote.textContent = 'Градиент следует за наклоном';
   }
@@ -3277,8 +3286,10 @@ function openSnotPicker() {
   lightHaptic(menuSheet);
 }
 
-tiltSwitch.addEventListener('change', async () => {
-  const enabled = tiltSwitch.checked;
+tiltSwitch.addEventListener('change', () => setTilt(tiltSwitch.checked));
+
+async function setTilt(enabled) {
+  tiltRetry.hidden = true;
   try {
     if (enabled) {
       const sensor = window.DeviceOrientationEvent;
@@ -3301,6 +3312,11 @@ tiltSwitch.addEventListener('change', async () => {
     }
     tiltMissing = false;
     tiltEnabled = enabled;
+    try {
+      localStorage.setItem(tiltStorageKey, enabled ? '1' : '0');
+    } catch {
+      // The switch still works for this page when storage is blocked.
+    }
     updateTiltNote();
     const frame = app.querySelector('.snot-stage iframe');
     if (frame) {
@@ -3314,7 +3330,7 @@ tiltSwitch.addEventListener('change', async () => {
     tiltSwitch.checked = tiltEnabled;
     tiltSwitch.disabled = false;
   }
-});
+}
 
 function canPickInboxState() {
   return scenario === 'onboarding' && view === 'inbox';
@@ -3508,6 +3524,7 @@ menuSheet.addEventListener('click', event => {
   }
   const control = event.target.closest('.snot-picker button');
   if (control && onSnotHome()) {
+    if (control === tiltRetry) return setTilt(true);
     if (control.dataset.stage) return showSnotStage(control.dataset.stage);
     if (control.hasAttribute('data-all-scenarios')) {
       closeDemoMenu();
