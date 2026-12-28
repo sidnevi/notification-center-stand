@@ -2456,6 +2456,7 @@ function bindDigest(chart) {
   const tip = plot.querySelector('.digest-tip');
   const buttons = [...plot.querySelectorAll('.digest-day')];
   let scrubbing = false;
+  let touchDay = null;
   function highlight(button) {
     for (const item of buttons) item.setAttribute('aria-pressed', String(item === button));
     tip.hidden = !button;
@@ -2480,21 +2481,34 @@ function bindDigest(chart) {
     const toggle = event.pointerType !== 'mouse' && button?.getAttribute('aria-pressed') === 'true';
     highlight(toggle ? null : button);
   });
-  plot.addEventListener('pointerdown', () => {
+  plot.addEventListener('pointerdown', event => {
+    if (!event.isPrimary) return;
     scrubbing = false;
+    // The tooltip may still show a day from the previous gesture.
+    touchDay = event.pointerType === 'touch' ? event.target.closest('.digest-day') : null;
   });
   plot.addEventListener('pointermove', event => {
-    if (event.pointerType !== 'mouse' && !event.buttons) return;
+    if (!event.isPrimary || navigationSwipe || (event.pointerType !== 'mouse' && !event.buttons)) return;
     const bounds = plot.getBoundingClientRect();
     const visible = buttons.filter(button => !button.inert);
     const index = Math.floor((event.clientX - bounds.left) * visible.length / bounds.width);
     const button = visible[index];
-    if (button && button.getAttribute('aria-pressed') !== 'true') {
+    if (!button) return;
+    if (event.pointerType === 'touch' && touchDay && touchDay !== button) {
+      touchDay = button;
+      scrubbing = true;
+      lightHaptic();
+    }
+    if (button.getAttribute('aria-pressed') !== 'true') {
       if (event.buttons) scrubbing = true;
       highlight(button);
     }
   });
-  plot.addEventListener('pointercancel', () => highlight(null));
+  plot.addEventListener('pointerup', () => { touchDay = null; });
+  plot.addEventListener('pointercancel', () => {
+    touchDay = null;
+    highlight(null);
+  });
   plot.addEventListener('pointerleave', event => {
     if (event.pointerType === 'mouse') highlight(null);
   });
