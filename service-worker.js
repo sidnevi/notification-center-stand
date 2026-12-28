@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const cachePrefix = `notification-center:${scope}:`;
-const cacheName = `${cachePrefix}navigation-v38`;
+const cacheName = `${cachePrefix}navigation-v39`;
 const assets = [
   "./snot.html",
   "./assets/account-sort.svg",
@@ -16,6 +16,7 @@ const assets = [
   "./assets/demo-brand-shield.svg",
   "./assets/demo-brand-wordmark.svg",
   "./assets/demo-menu-home.svg",
+  "./assets/digest-cup.svg",
   "./assets/empty-bell-awake.svg",
   "./assets/empty-bell-sleep.svg",
   "./assets/empty-bell-sparkles.svg",

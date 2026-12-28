@@ -943,8 +943,8 @@ button.dashboard-icon:hover { background: #ffffff25; }
   letter-spacing: -.22px;
 }
 .digest-chart {
-  --received: #5287ff;
-  --spent: #ffa557;
+  --received: #36c578;
+  --spent: #ffa51f;
   --plot-height: 132px;
   font-variant-numeric: tabular-nums;
 }
@@ -1063,40 +1063,82 @@ button.dashboard-icon:hover { background: #ffffff25; }
 }
 .digest-tip strong { font-weight: 500; color: #d3d5d9; }
 @keyframes digest-pop { from { opacity: 0; transform: translateY(4px); } }
-.digest-legend { display: grid; gap: 9px; margin: 0; }
-.digest-legend div { display: flex; justify-content: space-between; align-items: center; }
-.digest-legend dt { color: #d3d5d9; }
-.digest-legend dd { margin: 0; font-size: 16px; font-weight: 550; }
+.digest-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.digest-legend div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 4px;
+  padding: 14px 18px;
+  border-radius: 24px;
+  background: #2c2c2e;
+}
+.digest-legend dt { font-size: 13px; line-height: 18px; }
+.digest-legend dd { margin: 0; font-size: 17px; font-weight: 600; line-height: 22px; }
 .digest-in::before, .digest-out::before {
   content: "";
   display: inline-block;
   vertical-align: 1px;
-  margin-right: 8px;
-  width: 9px;
-  height: 9px;
-  border-radius: 3px;
+  margin-right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
   background: var(--received);
 }
 .digest-out::before { background: var(--spent); }
 .digest-tip span::before { margin-right: 4px; width: 7px; height: 7px; }
-.digest-copy { margin: 18px 0 0; padding-top: 16px; border-top: 1px solid #ffffff17; color: #c3c4ca; text-wrap: pretty; }
+.digest-copy { margin: 16px 0 0; color: #c3c4ca; text-wrap: pretty; }
 .digest-details { opacity: var(--details); }
-.digest-details h3 { margin: 24px 0 6px; font-size: 19px; line-height: 24px; }
-.digest-details dl, .digest-details dd { margin: 0; }
-.digest-details .operation-row { grid-template-columns: 1fr auto; }
-.digest-details .operation-row:last-child { border-bottom: 0; }
-.digest-details dt { display: flex; align-items: center; gap: 12px; }
-.digest-details .operation-row-icon { background: #ffffff10; }
-.digest-details dd { text-align: right; font-weight: 550; }
-.digest-details small { font-weight: 400; }
+.digest-details h3 { margin: 24px 0 4px; font-size: 20px; line-height: 24px; letter-spacing: -.4px; }
+.digest-categories details { scroll-margin-block-end: 16px; }
+.digest-categories details[open]:last-child { padding-bottom: 16px; }
+.digest-categories summary {
+  list-style: none;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 0;
+  font-size: 17px;
+  line-height: 22px;
+  letter-spacing: -.4px;
+  -webkit-tap-highlight-color: transparent;
+}
+.digest-categories summary::-webkit-details-marker { display: none; }
+.digest-categories summary:active { opacity: .65; }
+.digest-categories summary:focus-visible { outline: 2px solid #a7c5ff; border-radius: 12px; }
+.digest-categories strong { font-weight: 550; }
+.digest-categories small { display: block; margin-top: 4px; color: #9299a2; font-size: 13px; line-height: 18px; letter-spacing: -.08px; }
+.digest-categories strong small { font-weight: 400; }
+.digest-categories strong small::after {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 0 3px 7px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  transition: transform 180ms ease;
+}
+.digest-categories details[open] strong small::after { transform: translateY(3px) rotate(225deg); }
+.digest-categories .operation-row-icon { border-radius: 50%; background: var(--avatar); }
+.digest-categories ul { margin: 0 0 8px 56px; padding: 0; list-style: none; }
+.digest-categories li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #ffffff12; }
+.digest-categories li > :last-child { white-space: nowrap; }
 @media (max-width: 365px) {
+  .digest-legend { gap: 8px; }
+  .digest-legend div { padding: 10px 12px; border-radius: 18px; }
+  .digest-categories summary { gap: 12px; font-size: 16px; }
+  .digest-categories ul { margin-left: 0; }
   .digest-period button { min-width: 52px; font-size: 13px; }
   .digest-net { font-size: 24px; line-height: 30px; }
   .digest-heading h3 { font-size: 13px; }
 }
 @media (max-height: 740px) and (pointer: coarse) {
   .digest-chart { --plot-height: 106px; }
-  .digest-copy { margin-top: 12px; padding-top: 12px; }
+  .digest-copy { margin-top: 12px; }
+  .digest-categories summary { padding-block: 12px; }
 }
 .longread-sheet .bottom-actions {
   position: relative;
@@ -1134,7 +1176,9 @@ button.dashboard-icon:hover { background: #ffffff25; }
   .digest-period button { min-width: 52px; font-size: 13px; }
   .digest-visual { grid-area: 1 / 2 / 3; height: calc(var(--plot-height) + 71px); }
   .digest-plot { inset-block-end: 4px; }
-  .digest-legend { align-self: center; }
+  .digest-legend { align-self: center; grid-template-columns: 1fr; gap: 8px; }
+  .digest-legend div { flex-direction: row; align-items: center; justify-content: space-between; padding: 0; background: none; }
+  .digest-legend dd { font-size: 16px; }
   .digest-details { grid-column: 1 / -1; }
   .longread-sheet[data-step="0"] .digest-visual { grid-area: 2 / 1; height: 16px; }
   .longread-sheet[data-step="0"] .digest-ratio { inset-block-start: 8px; }
@@ -2515,6 +2559,44 @@ function inboxSection(title, entries) {
 
 const digestTitle = 'Итоги по счёту';
 const digestLead = `За неделю клиенты перевели ${operationCurrency.format(operationTotals(digestWeek).received)}. Посмотрите, сколько осталось после расходов и как менялся оборот по дням.`;
+const expenseAvatars = {
+  'Покупки': { icon: 'inbox-box.svg', color: '#9a6bff' },
+  'Услуги': { icon: 'main-briefcase.svg', color: '#36c578' },
+  'Кафе': { icon: 'digest-cup.svg', color: '#428bf9' },
+};
+
+function expenseCategories(groups, spent) {
+  const categories = new Map();
+  for (const { title, rows } of groups) {
+    for (const row of rows) {
+      if (row.amount >= 0) continue;
+      const { category } = row;
+      if (!categories.has(category)) {
+        const avatar = expenseAvatars[category] ?? { icon: operationCategories[category], color: '#3e3e40' };
+        categories.set(category, { name: category, avatar, items: [], amount: 0 });
+      }
+      const entry = categories.get(category);
+      entry.items.push({ ...row, date: title });
+      entry.amount -= row.amount;
+    }
+  }
+  const plural = new Intl.PluralRules('ru-RU');
+  const words = { one: 'операция', few: 'операции', many: 'операций' };
+  return [...categories.values()]
+    .sort((a, b) => b.amount - a.amount)
+    .map(({ name, avatar, items, amount }) => `
+      <details name="digest-category">
+        <summary>
+          <span class="operation-row-icon" style="--avatar:${avatar.color}"><img src="assets/${avatar.icon}" alt=""></span>
+          <strong>${name}<small>${items.length} ${words[plural.select(items.length)]}</small></strong>
+          <span class="operation-amount">${operationCurrency.format(amount)}<small>${Math.round(100 * amount / spent)}%</small></span>
+        </summary>
+        <ul>${items.map(row => `<li>
+          <span>${row.title}<small>${row.date}</small></span>
+          <span>−${operationCurrency.format(-row.amount)}</span>
+        </li>`).join('')}</ul>
+      </details>`).join('');
+}
 
 function renderDigest(chart) {
   const groups = operationsFor(digestPeriod);
@@ -2549,21 +2631,18 @@ function renderDigest(chart) {
   const ratio = Number((received / spent).toFixed(1));
   const times = new Intl.PluralRules('ru-RU').select(ratio);
   const comparison = `${ratio.toLocaleString('ru-RU')} ${['few', 'other'].includes(times) ? 'раза' : 'раз'}`;
-  const expenses = Object.keys(operationCategories)
-    .map(name => [name, operationTotals(operationsFor(digestPeriod, name)).spent])
-    .filter(([, amount]) => amount > 0)
-    .sort((a, b) => b[1] - a[1]);
-  const [category, cost] = expenses[0];
+  const period = digestPeriod === 'week' ? 'неделю' : 'два дня';
   chart.querySelector('.digest-copy').textContent =
-    `Поступления превысили списания в ${comparison}. На ${category.toLowerCase()} пришлось ${Math.round(100 * cost / spent)}% расходов.`;
-  chart.querySelector('.digest-details dl').innerHTML = expenses.map(([name, amount]) => `
-    <div class="operation-row">
-      <dt><span class="operation-row-icon"><img class="light-ink" src="assets/${operationCategories[name]}" alt=""></span>${name}</dt>
-      <dd>${money(amount)}<small>${Math.round(100 * amount / spent)}%</small></dd>
-    </div>`).join('');
+    `За ${period} получили в ${comparison} больше, чем потратили.`;
+  chart.querySelector('.digest-categories').innerHTML = expenseCategories(groups, spent);
 }
 
 function bindDigest(chart) {
+  chart.querySelector('.digest-categories').addEventListener('toggle', event => {
+    if (event.target.open) {
+      event.target.scrollIntoView({ block: 'nearest', behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+    }
+  }, true);
   const plot = chart.querySelector('.digest-plot');
   const tip = plot.querySelector('.digest-tip');
   const buttons = [...plot.querySelectorAll('.digest-day')];
@@ -2681,7 +2760,7 @@ function openLongread() {
         <section class="digest-details">
           <p class="digest-copy"></p>
           <h3>Расходы по категориям</h3>
-          <dl></dl>
+          <div class="digest-categories"></div>
         </section>
       </div>
       <div class="bottom-actions">
@@ -3876,8 +3955,8 @@ function startLongreadResize(panel, to) {
   const from = Number(panel.dataset.step);
   const body = panel.querySelector('.longread-body');
   const scrollTop = body.scrollTop;
-  const focusedDay = panel.querySelector('.digest-day:focus');
-  swipe.resize = { from, to, body, scrollTop, focusedDay };
+  const focusedItem = panel.querySelector('.digest-day:focus, .digest-categories summary:focus');
+  swipe.resize = { from, to, body, scrollTop, focusedItem };
   if (reducedMotion.matches) return swipe;
   const height = panel.offsetHeight;
   const top = panel.offsetTop;
@@ -3929,7 +4008,10 @@ function clearNavigationSwipe(commit = false) {
     panel.style.removeProperty('height');
     handle.setAttribute('aria-label', ['Развернуть до графика', 'Развернуть на весь экран', 'Свернуть до графика'][step]);
     resize.body.scrollTop = commit ? 0 : resize.scrollTop;
-    if (resize.focusedDay) (step === 0 ? handle : resize.focusedDay).focus({ preventScroll: true });
+    if (resize.focusedItem) {
+      const item = resize.focusedItem;
+      (item.getClientRects().length ? item : handle).focus({ preventScroll: true });
+    }
   }
   layer?.remove();
   panel.classList.remove('back-foreground', 'sheet-foreground');
