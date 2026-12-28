@@ -919,6 +919,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
 .inbox-card { position: relative; display: flex; align-items: flex-start; gap: 18px; padding: 16px 16px 18px 20px; border-radius: 24px; background: #1c1c1e; }
 .inbox-card h3 { position: relative; margin: 0 0 6px; font-size: 17px; font-weight: 650; line-height: 20px; letter-spacing: -.41px; }
 .inbox-card h3::before { content: ""; position: absolute; top: 7px; left: -10px; width: 5px; height: 5px; border-radius: 50%; background: #428bf9; }
+.inbox-card.is-signed h3::before { display: none; }
 .inbox-card div { flex: 1; }
 .inbox-card p { margin: 0; color: #9299a2; font-size: 15px; line-height: 18px; letter-spacing: -.24px; }
 .inbox-card:has(.read-more) p {
@@ -974,6 +975,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
 }
 .longread-sheet {
   --step: 0;
+  --digest-radius: 24px;
   --chart: min(1, var(--step));
   --details: max(0, var(--step) - 1);
   --inset: calc(16px - 8px * var(--step));
@@ -990,7 +992,8 @@ button.dashboard-icon:hover { background: #ffffff25; }
 }
 .longread-sheet[data-step="1"] { --step: 1; }
 .longread-sheet[data-step="2"] { --step: 2; height: 100%; }
-.longread-sheet:not([data-step="2"]) .longread-body { touch-action: none; }
+.longread-sheet:not([data-step="2"]) .digest-chart,
+.longread-sheet[data-step="0"] .digest-story { touch-action: none; }
 .longread-sheet header {
   position: relative;
   flex: none;
@@ -1149,7 +1152,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
   flex-direction: column-reverse;
   gap: 4px;
   padding: 14px 18px;
-  border-radius: 24px;
+  border-radius: var(--digest-radius);
   background: #2c2c2e;
 }
 .digest-legend dt { font-size: 13px; line-height: 18px; }
@@ -1166,9 +1169,33 @@ button.dashboard-icon:hover { background: #ffffff25; }
 }
 .digest-out::before { background: var(--spent); }
 .digest-tip span::before { margin-right: 4px; width: 7px; height: 7px; }
-.digest-copy { margin: 16px 0 0; color: #c3c4ca; text-wrap: pretty; }
+.digest-fact {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 10px 18px;
+  border-radius: var(--digest-radius);
+  background: #ffffff1a;
+  font-size: 13px;
+  line-height: 16px;
+  letter-spacing: normal;
+}
+.digest-fact span { padding-block: 4px; text-wrap: balance; }
+.longread-sheet[data-step="1"]:has(.digest-story) { height: min(76%, 660px); }
+.longread-sheet[data-step="0"] .story-content { display: none; }
+.digest-story { font-size: 16px; line-height: 23px; text-wrap: pretty; }
+.digest-story:focus-visible { outline: 2px solid #a7c5ff; outline-offset: -3px; }
+.story-intro { margin: 0; font-size: 17px; line-height: 24px; }
+.story-content { opacity: min(1, var(--step)); }
+.story-content .digest-fact { margin-top: 16px; }
+.story-content h3 { margin: 24px 0 0; font-size: 20px; line-height: 24px; letter-spacing: -.4px; }
+.story-content h3 + p, .story-content p + p { margin: 12px 0 0; color: #d1d1d6; }
+.story-content .act-date, .story-content p:not(.digest-fact) span { color: var(--secondary); font-size: 15px; }
+.story-content .act-date { margin-top: 4px; }
+.story-content strong { color: var(--text); font-weight: 600; }
 .digest-details { opacity: var(--details); }
-.digest-details h3 { margin: 24px 0 4px; font-size: 20px; line-height: 24px; letter-spacing: -.4px; }
+.digest-details h3 { margin: 20px 0 4px; font-size: 20px; line-height: 24px; letter-spacing: -.4px; }
 .digest-categories details { scroll-margin-block-end: 16px; }
 .digest-categories details[open]:last-child { padding-bottom: 16px; }
 .digest-categories summary {
@@ -1178,7 +1205,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
   grid-template-columns: 40px minmax(0, 1fr) auto;
   align-items: center;
   gap: 16px;
-  padding: 16px 0;
+  padding: 14px 0;
   font-size: 17px;
   line-height: 22px;
   letter-spacing: -.4px;
@@ -1207,8 +1234,9 @@ button.dashboard-icon:hover { background: #ffffff25; }
 .digest-categories li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #ffffff12; }
 .digest-categories li > :last-child { white-space: nowrap; }
 @media (max-width: 365px) {
+  .longread-sheet { --digest-radius: 18px; }
   .digest-legend { gap: 8px; }
-  .digest-legend div { padding: 10px 12px; border-radius: 18px; }
+  .digest-legend div, .digest-fact { padding: 10px 12px; }
   .digest-categories summary { gap: 12px; font-size: 16px; }
   .digest-categories ul { margin-left: 0; }
   .digest-period button { min-width: 52px; font-size: 13px; }
@@ -1217,7 +1245,6 @@ button.dashboard-icon:hover { background: #ffffff25; }
 }
 @media (max-height: 740px) and (pointer: coarse) {
   .digest-chart { --plot-height: 106px; }
-  .digest-copy { margin-top: 12px; }
   .digest-categories summary { padding-block: 12px; }
 }
 .longread-sheet .bottom-actions {
@@ -1906,6 +1933,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
 .preview-feed .inbox-card { min-height: 78px; }
 .preview-feed .inbox-card h3, .preview-feed .inbox-card p { white-space: nowrap; }
 .inbox-event {
+  position: relative;
   display: grid;
   justify-items: center;
   align-content: center;
@@ -1927,6 +1955,9 @@ button.dashboard-icon:hover { background: #ffffff25; }
 }
 .inbox-event h3 { margin: 0; font-size: 17px; line-height: 20px; letter-spacing: -.41px; }
 .inbox-event p { margin: 4px 0 0; font-size: 15px; line-height: 18px; color: var(--secondary); }
+.inbox-event button { position: absolute; inset: 0; border-radius: inherit; }
+.inbox-event button:active { background: #ffffff0a; }
+.inbox-event-icon.is-signed { background: #36c57824; }
 .inbox > .inbox-event + section { margin-top: 44px; }
 
 .welcome-setup .welcome-copy { text-align: center; padding: 0; }
@@ -2097,6 +2128,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
         <button type="button" class="demo-variant" data-empty-variant="cross-sell" aria-pressed="false">Корзина допродаж</button>
       </div>
       <button type="button" class="demo-link demo-subitem" data-scenario="longread" aria-pressed="false">Лонгрид уведомления</button>
+      <button type="button" class="demo-link demo-subitem" data-scenario="classic-longread" aria-pressed="false">Классический лонгрид</button>
       <button type="button" class="demo-link demo-subitem" data-scenario="snot" aria-pressed="false">Snot</button>
     </div>
   </aside>
@@ -2363,6 +2395,7 @@ function readSaved(key) {
 
 // Иконки категорий из Figma 303:111576. У рубля исходный SVG — тёмная маска.
 const notificationIcons = {
+  document: 'action-doc.svg',
   meeting: 'inbox-box.svg',
   account: 'ruble.svg',
   payment: 'inbox-wallet.svg',
@@ -2371,7 +2404,7 @@ const notificationIcons = {
 
 function notificationAvatar(category) {
   const file = notificationIcons[category];
-  const ink = category === 'account' ? 'light-ink' : '';
+  const ink = category === 'account' || category === 'document' ? 'light-ink' : '';
   return `<span class="avatar"><img class="${ink}" src="assets/${file}" alt="" draggable="false"></span>`;
 }
 
@@ -2429,7 +2462,7 @@ const loanPayment = ['Платёж по\u00a0кредиту', 'Списали 32
 const paymentInformation = ['Платёж по\u00a0кредитной\u00a0линии', 'Списали 17\u00a0007\u00a0₽', 'payment'];
 
 function inboxCard([title, text, category, longread]) {
-  return `<article class="inbox-card">
+  return `<article class="inbox-card${category === 'document' && actSigned ? ' is-signed' : ''}">
     <div><h3>${title}</h3><p>${text}</p>
       ${longread ? `<button type="button" class="read-more${readStyle === 'filled' ? ' read-filled' : ''}" data-action="read" aria-keyshortcuts="Shift+F10" aria-haspopup="dialog"
         aria-label="Читать полностью. ${title}">Читать полностью</button>` : ''}
@@ -2462,7 +2495,7 @@ const operationCategories = {
 };
 const operationCurrency = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 });
 
-// Only the longread has a full week of demo payments. Keep the two shared days intact.
+// Only the chart uses a full week of demo payments. Keep the two shared days intact.
 const digestWeek = [
   ...operationGroups.slice(0, 2),
   { rows: [
@@ -2496,6 +2529,10 @@ const digestWeek = [
 
 const digestPeriods = { recent: '2 дня', week: '7 дней' };
 let digestPeriod = 'week';
+
+function isLongread(id = scenario) {
+  return id === 'longread' || id === 'classic-longread';
+}
 
 function availableOperations() {
   return scenario === 'longread' ? [...digestWeek, ...operationGroups.slice(2)] : operationGroups;
@@ -2659,15 +2696,17 @@ screen.addEventListener('scroll', event => {
   }
 }, true);
 
-function eventMarkup() {
+function eventMarkup(showAct = false) {
+  const signed = showAct && actSigned;
   return `<article class="inbox-event">
-    <span class="inbox-event-icon" aria-hidden="true">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
+    <span class="inbox-event-icon${signed ? ' is-signed' : ''}" aria-hidden="true">
+      ${signed ? '<img src="assets/toast-success.svg" alt="">' : `<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
         <path d="M3 16 15 4l5 5L8 21H3zm13-13 1.4-1.4a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L21 8zM10 21h11v1H9z"/>
-      </svg>
+      </svg>`}
     </span>
-    <h3>Документы на подпись</h3>
-    <p>1 документ</p>
+    <h3>${signed ? 'Документ подписан' : 'Документы на подпись'}</h3>
+    <p>${signed ? 'Акт № 47 от ООО «Маршрут»' : '1 документ'}</p>
+    ${showAct ? '<button type="button" data-action="read" aria-haspopup="dialog" aria-label="Открыть акт № 47"></button>' : ''}
   </article>`;
 }
 
@@ -2680,6 +2719,51 @@ function inboxSection(title, entries) {
 
 const digestTitle = 'Итоги по счёту';
 const digestLead = `За неделю клиенты перевели ${operationCurrency.format(operationTotals(digestWeek).received)}. Посмотрите, сколько осталось после расходов и как менялся оборот по дням.`;
+
+function digestFactMarkup(text = '') {
+  return `<p class="digest-fact" data-node-id="15027:48097">
+    <img src="assets/digest-chart.svg" width="24" height="24" alt="">
+    <span>${text}</span>
+  </p>`;
+}
+
+function renderDigestFact(root, period, { received, spent }) {
+  const fact = root.querySelector('.digest-fact');
+  fact.hidden = !spent;
+  if (!spent) return;
+  const duration = period === 'week' ? 'неделю' : 'два дня';
+  const perRuble = (received / spent).toLocaleString('ru-RU', { style: 'currency', currency: 'RUB' });
+  fact.querySelector('span').textContent = `За ${duration} вы получили ${perRuble} на каждый потраченный рубль`;
+}
+
+// Демоакты одного исполнителя за два месяца. При перезапуске сценария подпись сбрасывается.
+const octoberAct = { orders: 40, total: 16000 };
+const novemberAct = { orders: 48, total: 16800 };
+const actTotal = operationCurrency.format(novemberAct.total);
+const actLead = `ООО «Маршрут» доставило ${novemberAct.orders} заказов в ноябре. Сумма по акту — ${actTotal}.`;
+let actSigned = false;
+
+function actMarkup() {
+  const price = novemberAct.total / novemberAct.orders;
+  const savings = octoberAct.total / octoberAct.orders - price;
+  const fact = `В ноябре доставка одного заказа обошлась на ${operationCurrency.format(savings)} дешевле, чем в октябре`;
+  return `<article class="longread-body digest-story" aria-labelledby="digest-title" tabindex="0">
+    <p class="story-intro">${actLead}</p>
+    <div class="story-content">
+      ${digestFactMarkup(fact)}
+      <h3>Акт оказанных услуг № 47</h3>
+      <p class="act-date">Москва · 1 декабря 2026 года</p>
+      <p>ООО «Маршрут» (исполнитель) и ИП Лукьянюк Н. (заказчик) составили этот акт к договору № 18 от 1 октября 2026 года.</p>
+      <p>С 1 по 30 ноября 2026 года исполнитель доставил покупателям ${novemberAct.orders} заказов по Москве. Стоимость каждой доставки — ${operationCurrency.format(price)}.</p>
+      <p>Общая стоимость услуг — <strong>${actTotal}</strong>. Заказчик оплачивает услуги в течение пяти рабочих дней после подписания акта обеими сторонами.</p>
+      <p>Заказчик принял услуги в полном объёме. Претензий к качеству и срокам доставки нет.</p>
+      <h3>Подписи сторон</h3>
+      <p>ООО «Маршрут»<br><span>Подписал директор Антон Орлов</span></p>
+      <p>ИП Лукьянюк Н.<br><span>${actSigned ? 'Подписано' : 'Ждёт вашей подписи'}</span></p>
+    </div>
+  </article>`;
+}
+
 const expenseAvatars = {
   'Покупки': { icon: 'inbox-box.svg', color: '#9a6bff' },
   'Услуги': { icon: 'main-briefcase.svg', color: '#36c578' },
@@ -2749,12 +2833,7 @@ function renderDigest(chart) {
     button.querySelector('.digest-label').textContent = digestPeriod === 'week'
       ? group.weekday[0].toUpperCase() + group.weekday.slice(1) : group.title;
   });
-  const ratio = Number((received / spent).toFixed(1));
-  const times = new Intl.PluralRules('ru-RU').select(ratio);
-  const comparison = `${ratio.toLocaleString('ru-RU')} ${['few', 'other'].includes(times) ? 'раза' : 'раз'}`;
-  const period = digestPeriod === 'week' ? 'неделю' : 'два дня';
-  chart.querySelector('.digest-copy').textContent =
-    `За ${period} получили в ${comparison} больше, чем потратили.`;
+  renderDigestFact(chart, digestPeriod, { received, spent });
   chart.querySelector('.digest-categories').innerHTML = expenseCategories(groups, spent);
 }
 
@@ -2844,55 +2923,75 @@ function bindDigest(chart) {
   });
 }
 
-function openLongread() {
-  if (screen.querySelector('.longread') || navigationSwipe || screenPush) return;
-  screen.insertAdjacentHTML('beforeend', `<div class="longread">
-    <section class="longread-sheet" data-step="1" role="dialog" aria-modal="true" aria-labelledby="digest-title">
-      <header>
-        <h2 tabindex="-1" id="digest-title">${digestTitle}</h2>
-        <button type="button" class="longread-handle" aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Развернуть на весь экран"></button>
-      </header>
-      <div class="longread-body digest-chart" role="region" aria-label="Сводка по счёту">
-        <div class="digest-heading">
-          <div aria-live="polite" aria-atomic="true">
-            <h3>Изменение баланса</h3>
-            <strong class="digest-net"></strong>
-          </div>
-          <div class="digest-period" role="group" aria-label="Период">
-            ${Object.entries(digestPeriods).map(([id, label]) =>
-              `<button type="button" data-period="${id}">${label}</button>`).join('')}
-          </div>
-        </div>
-        <div class="digest-visual">
-          <div class="digest-ratio" aria-hidden="true"></div>
-          <div class="digest-plot" role="group" aria-label="Поступления и списания по дням">
-            ${digestWeek.map((_, index) => `<button type="button" class="digest-day" style="--index:${index}">
-              <span class="digest-stack"></span><span class="digest-label"></span>
-            </button>`).join('')}
-            <div class="digest-tip" hidden aria-hidden="true">
-              <strong></strong><span class="digest-in"></span><span class="digest-out"></span>
-            </div>
-          </div>
-        </div>
-        <dl class="digest-legend">
-          <div><dt class="digest-in">Поступления</dt><dd></dd></div>
-          <div><dt class="digest-out">Списания</dt><dd></dd></div>
-        </dl>
-        <section class="digest-details">
-          <p class="digest-copy"></p>
-          <h3>Расходы по категориям</h3>
-          <div class="digest-categories"></div>
-        </section>
+function digestChartMarkup() {
+  return `<div class="longread-body digest-chart" role="region" aria-label="Сводка по счёту">
+    <div class="digest-heading">
+      <div aria-live="polite" aria-atomic="true">
+        <h3>Изменение баланса</h3>
+        <strong class="digest-net"></strong>
       </div>
+      <div class="digest-period" role="group" aria-label="Период">
+        ${Object.entries(digestPeriods).map(([id, label]) =>
+          `<button type="button" data-period="${id}">${label}</button>`).join('')}
+      </div>
+    </div>
+    <div class="digest-visual">
+      <div class="digest-ratio" aria-hidden="true"></div>
+      <div class="digest-plot" role="group" aria-label="Поступления и списания по дням">
+        ${digestWeek.map((_, index) => `<button type="button" class="digest-day" style="--index:${index}">
+          <span class="digest-stack"></span><span class="digest-label"></span>
+        </button>`).join('')}
+        <div class="digest-tip" hidden aria-hidden="true">
+          <strong></strong><span class="digest-in"></span><span class="digest-out"></span>
+        </div>
+      </div>
+    </div>
+    <dl class="digest-legend">
+      <div><dt class="digest-in">Поступления</dt><dd></dd></div>
+      <div><dt class="digest-out">Списания</dt><dd></dd></div>
+    </dl>
+    <section class="digest-details">
+      ${digestFactMarkup()}
+      <h3>Расходы по категориям</h3>
+      <div class="digest-categories"></div>
+    </section>
+  </div>`;
+}
+
+function longreadHandleLabel(step) {
+  if (scenario === 'classic-longread') {
+    return ['Развернуть текст', 'Развернуть на весь экран', 'Свернуть до средней высоты'][step];
+  }
+  return ['Развернуть до графика', 'Развернуть на весь экран', 'Свернуть до графика'][step];
+}
+
+function openLongread(initialStep = 1, trigger = screen.querySelector('.read-more')) {
+  if (screen.querySelector('.longread') || navigationSwipe || screenPush) return;
+  const classic = scenario === 'classic-longread';
+  const title = classic ? (actSigned ? 'Акт подписан' : 'Акт на подпись') : digestTitle;
+  const [action, label] = classic
+    ? (actSigned ? ['close-longread', 'Готово'] : ['sign-act', 'Подписать'])
+    : ['digest-operations', 'Посмотреть операции'];
+  app.querySelector('.completion-toast')?.remove();
+  trigger.setAttribute('aria-expanded', 'true');
+  screen.insertAdjacentHTML('beforeend', `<div class="longread">
+    <section class="longread-sheet" data-step="${initialStep}" role="dialog" aria-modal="true" aria-labelledby="digest-title">
+      <header>
+        <h2 tabindex="-1" id="digest-title">${title}</h2>
+        <button type="button" class="longread-handle" aria-keyshortcuts="ArrowUp ArrowDown" aria-label="${longreadHandleLabel(initialStep)}"></button>
+      </header>
+      ${classic ? actMarkup() : digestChartMarkup()}
       <div class="bottom-actions">
-        <button type="button" class="primary" data-action="digest-operations">Посмотреть операции</button>
+        <button type="button" class="primary" data-action="${action}">${label}</button>
       </div>
     </section>
   </div>`);
-  const chart = screen.querySelector('.digest-chart');
-  renderDigest(chart);
-  bindDigest(chart);
-  const sheet = chart.closest('.longread-sheet');
+  const sheet = screen.querySelector('.longread-sheet');
+  if (!classic) {
+    const chart = sheet.querySelector('.digest-chart');
+    renderDigest(chart);
+    bindDigest(chart);
+  }
   const handle = sheet.querySelector('.longread-handle');
   handle.addEventListener('click', () => {
     const step = Number(sheet.dataset.step);
@@ -2917,7 +3016,20 @@ function closeLongread() {
   screen.querySelector('.longread').remove();
   nav.inert = false;
   screen.querySelector('.inbox').inert = false;
-  screen.querySelector('.read-more').focus({ preventScroll: true });
+  const trigger = screen.querySelector('[data-action="read"][aria-expanded="true"]');
+  trigger.removeAttribute('aria-expanded');
+  trigger.focus({ preventScroll: true });
+}
+
+function signAct() {
+  if (scenario !== 'classic-longread' || actSigned) return;
+  actSigned = true;
+  returnScroll.set('inbox', screen.querySelector('.inbox').scrollTop);
+  const fromEvent = screen.querySelector('.inbox-event [aria-expanded="true"]');
+  render(fromEvent ? '.inbox-event button' : '.read-more');
+  const message = 'Акт № 47 подписан';
+  announcement.textContent = message;
+  showSavedToast(message);
 }
 
 function inboxMarkup(withTransactions = false) {
@@ -2932,9 +3044,15 @@ function inboxMarkup(withTransactions = false) {
     ]],
   ];
   if (scenario === 'longread') groups[0][1].unshift([digestTitle, digestLead, 'account', true]);
+  const showAct = scenario === 'classic-longread';
+  if (showAct) {
+    const title = actSigned ? 'Акт № 47 подписан' : 'Подпишите акт № 47';
+    const preview = `ООО «Маршрут» прислало акт на ${actTotal} за доставку ${novemberAct.orders} заказов по Москве с 1 по 30 ноября.`;
+    groups[0][1].unshift([title, preview, 'document', true]);
+  }
   const cards = groups.map(([title, entries]) => inboxSection(title, entries)).join('');
   return `<div class="inbox${withTransactions ? ' transactions' : ''}" data-node-id="14929:132433">
-    ${withTransactions ? `<div class="transactions-content">${cards}</div>` : eventMarkup() + cards}
+    ${withTransactions ? `<div class="transactions-content">${cards}</div>` : eventMarkup(showAct) + cards}
   </div>${withTransactions ? `<div class="transactions-footer">
     <button class="transactions-action" type="button" data-action="open-operations">
       <img src="assets/transactions-arrows.svg" alt="">Транзакции
@@ -3615,6 +3733,7 @@ function selectScenario(nextScenario) {
   window.clearTimeout(swipeTimer);
   moving = false;
   scenario = nextScenario;
+  actSigned = false;
   for (const button of demoMenu.querySelectorAll('[data-scenario]')) {
     button.setAttribute('aria-pressed', String(button.dataset.scenario === scenario));
   }
@@ -3623,7 +3742,7 @@ function selectScenario(nextScenario) {
   closeDemoMenu();
   view = scenario === 'onboarding' ? 'main' : scenario;
   if (scenario === 'snot') view = 'main';
-  if (scenario === 'longread') view = 'inbox';
+  if (isLongread()) view = 'inbox';
   if (scenario === 'calendar') {
     calendarConnected = false;
     settingsOrigin = 'inbox';
@@ -3936,7 +4055,7 @@ function decide(card, direction, dy = 0) {
   swipeTimer = window.setTimeout(advance, skipping ? 360 : 300);
 }
 
-function showSavedToast() {
+function showSavedToast(message = 'Уведомления настроены') {
   app.querySelector('.completion-toast')?.remove();
   const toast = document.createElement('div');
   const motionDuration = reducedMotion.matches ? 0 : 300;
@@ -3944,7 +4063,8 @@ function showSavedToast() {
   toast.className = 'completion-toast';
   toast.setAttribute('data-node-id', '14943:134461');
   toast.style.setProperty('--toast-motion', `${motionDuration}ms`);
-  toast.innerHTML = '<img src="assets/toast-success.svg" alt=""><span>Уведомления настроены</span>';
+  toast.innerHTML = '<img src="assets/toast-success.svg" alt=""><span></span>';
+  toast.querySelector('span').textContent = message;
   app.append(toast);
 
   let drag;
@@ -4178,7 +4298,8 @@ function startLongreadResize(panel, to) {
   const body = panel.querySelector('.longread-body');
   const scrollTop = body.scrollTop;
   const focusedItem = panel.querySelector('.digest-day:focus, .digest-categories summary:focus');
-  swipe.resize = { from, to, body, scrollTop, focusedItem };
+  const keepScroll = body.matches('.digest-story') && to > 0;
+  swipe.resize = { from, to, body, scrollTop, focusedItem, keepScroll };
   if (reducedMotion.matches) return swipe;
   const height = panel.offsetHeight;
   const top = panel.offsetTop;
@@ -4199,7 +4320,7 @@ function positionNavigationSwipe(progress) {
     const { from, to, height, change, body, scrollTop } = resize;
     panel.style.setProperty('--step', from + (to - from) * progress);
     panel.style.height = `${height + change * progress}px`;
-    if (scrollTop) body.scrollTop = scrollTop * (1 - progress);
+    if (scrollTop) body.scrollTop = resize.keepScroll ? scrollTop : scrollTop * (1 - progress);
     return;
   }
   if (panel === appPage) {
@@ -4228,8 +4349,8 @@ function clearNavigationSwipe(commit = false) {
     panel.dataset.step = step;
     panel.style.removeProperty('--step');
     panel.style.removeProperty('height');
-    handle.setAttribute('aria-label', ['Развернуть до графика', 'Развернуть на весь экран', 'Свернуть до графика'][step]);
-    resize.body.scrollTop = commit ? 0 : resize.scrollTop;
+    handle.setAttribute('aria-label', longreadHandleLabel(step));
+    resize.body.scrollTop = commit && !resize.keepScroll ? 0 : resize.scrollTop;
     if (resize.focusedItem) {
       const item = resize.focusedItem;
       (item.getClientRects().length ? item : handle).focus({ preventScroll: true });
@@ -4327,6 +4448,11 @@ function installNavigationSwipes(root) {
     if (!drag.active) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
       const step = panel.matches('.longread-sheet') ? Number(panel.dataset.step) : null;
+      // In the article, swiping up scrolls the text. The handle still expands the sheet.
+      if (step === 1 && dy < 0 && drag.scroller.matches('.digest-story')) {
+        drag = null;
+        return;
+      }
       const resize = step !== null && (dy < 0 ? step < 2 : step > 0);
       if ((resize ? Math.abs(along) : along) <= Math.abs(across) * 1.3 || drag.scroller?.scrollTop > 0 || !event.cancelable) {
         drag = null;
@@ -4425,7 +4551,9 @@ screen.addEventListener('click', event => {
   }
   switch (action) {
     case 'notifications': openNotifications(); break;
-    case 'read': openLongread(); break;
+    case 'read': openLongread(1, event.target.closest('button')); break;
+    case 'sign-act': signAct(); break;
+    case 'close-longread': dismissSheet(screen.querySelector('.longread-sheet')); break;
     case 'digest-operations':
       closeLongread();
       openOperations();
@@ -4598,9 +4726,11 @@ if (reviewScenario === 'snot') {
   const eventId = new URLSearchParams(location.search).get('event');
   if (Object.hasOwn(snotCases, eventId)) snotCaseId = eventId;
   selectScenario('snot');
-} else if (reviewScenario === 'longread') {
-  selectScenario('longread');
-  if (new URLSearchParams(location.search).get('sheet') === 'chart') openLongread();
+} else if (isLongread(reviewScenario)) {
+  selectScenario(reviewScenario);
+  const sheet = new URLSearchParams(location.search).get('sheet');
+  const middle = scenario === 'classic-longread' ? 'text' : 'chart';
+  if (sheet === middle || sheet === 'full') openLongread(sheet === 'full' ? 2 : 1);
 } else if (introVariant === 'classic' || introVariant === 'preview') {
   view = 'welcome';
   render('#welcome-title');
