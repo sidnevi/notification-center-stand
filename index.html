@@ -2737,10 +2737,10 @@ function bindDigest(chart) {
 function openLongread() {
   if (screen.querySelector('.longread') || navigationSwipe || screenPush) return;
   screen.insertAdjacentHTML('beforeend', `<div class="longread">
-    <section class="longread-sheet" data-step="0" role="dialog" aria-modal="true" aria-labelledby="digest-title">
+    <section class="longread-sheet" data-step="1" role="dialog" aria-modal="true" aria-labelledby="digest-title">
       <header>
         <h2 tabindex="-1" id="digest-title">${digestTitle}</h2>
-        <button type="button" class="longread-handle" aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Развернуть до графика"></button>
+        <button type="button" class="longread-handle" aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Развернуть на весь экран"></button>
       </header>
       <div class="longread-body digest-chart" role="region" aria-label="Сводка по счёту">
         <div class="digest-heading">
