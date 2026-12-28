@@ -847,7 +847,28 @@ button.dashboard-icon:hover { background: #ffffff25; }
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-.read-more { padding: 0; margin-top: 10px; font-size: 15px; color: #66a3ff; }
+.read-more { margin-top: 12px; }
+.read-more, .read-sample { display: inline-flex; align-items: center; padding: 0; font-size: 15px; line-height: 20px; color: #66a3ff; }
+.read-filled {
+  min-height: 36px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: #38383a;
+  color: var(--text);
+  font-weight: 500;
+}
+.read-more.read-filled:active { background: #48484a; }
+.read-picker h2 { margin: 0 4px 16px; font-size: 22px; }
+.read-picker .demo-link { min-height: 66px; padding: 10px 16px; border-radius: 18px; }
+.read-picker .demo-link[aria-pressed="true"]::after {
+  content: "";
+  margin-left: auto;
+  width: 7px;
+  height: 14px;
+  border: solid #66a3ff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
 .read-more::after { content: ""; position: absolute; inset: 0; border-radius: 24px; }
 .read-more:active::after { background: #ffffff0a; }
 .inbox-card:has(.read-more:focus-visible) { outline: 2px solid #a7c5ff; }
@@ -1102,7 +1123,8 @@ button.dashboard-icon:hover { background: #ffffff25; }
   user-select: none;
 }
 .demo-menu-sheet[data-inbox-picker] #demo-menu,
-.demo-menu-sheet:not([data-inbox-picker]) .inbox-picker { display: none; }
+.demo-menu-sheet:not([data-inbox-picker="state"]) .inbox-picker,
+.demo-menu-sheet:not([data-inbox-picker="read"]) .read-picker { display: none; }
 .demo-menu-sheet[data-inbox-picker].framed {
   inset: auto auto var(--picker-bottom) var(--picker-left);
   margin: 0;
@@ -1762,6 +1784,17 @@ button.dashboard-icon:hover { background: #ffffff25; }
   </div>
   <dialog class="demo-menu-sheet" id="demo-menu-sheet" aria-label="Меню стенда">
     <button type="button" class="nav-back demo-menu-close" aria-label="Закрыть меню" autofocus><img class="back-icon" src="assets/intro-close.svg" alt=""></button>
+    <div class="demo-sidebar read-picker">
+      <h2 id="read-picker-title">Вид кнопки</h2>
+      <div class="demo-links">
+        <button type="button" class="demo-link" data-read-style="filled" aria-label="Читать полностью, с серой заливкой" aria-pressed="true">
+          <span class="read-sample read-filled">Читать полностью</span>
+        </button>
+        <button type="button" class="demo-link" data-read-style="link" aria-label="Читать полностью, ссылка" aria-pressed="false">
+          <span class="read-sample">Читать полностью</span>
+        </button>
+      </div>
+    </div>
     <div class="demo-sidebar snot-picker">
       <h2 id="snot-title">Snot</h2>
       <div class="demo-links">
@@ -1904,6 +1937,7 @@ let hasSwipedInRun = false;
 let gesture = null;
 let frameScale = 1;
 let demoControlsTimer;
+let readStyle = 'filled';
 let demoPressTimer;
 let demoPress;
 let suppressDemoPressClick = false;
@@ -2017,7 +2051,7 @@ const paymentInformation = ['Платёж по\u00a0кредитной\u00a0ли
 function inboxCard([title, text, category, longread]) {
   return `<article class="inbox-card">
     <div><h3>${title}</h3><p>${text}</p>
-      ${longread ? `<button type="button" class="read-more" data-action="read" aria-haspopup="dialog"
+      ${longread ? `<button type="button" class="read-more${readStyle === 'filled' ? ' read-filled' : ''}" data-action="read" aria-keyshortcuts="Shift+F10" aria-haspopup="dialog"
         aria-label="Читать полностью. ${title}">Читать полностью</button>` : ''}
     </div>
     ${notificationAvatar(category)}
@@ -2622,9 +2656,11 @@ function resetFirstVisit() {
 function closeDemoMenu() {
   if (navigationSwipe?.panel === menuSheet) clearNavigationSwipe();
   if (!menuSheet.open) return;
-  const wasPicker = menuSheet.hasAttribute('data-inbox-picker');
+  const picker = menuSheet.dataset.inboxPicker;
   menuSheet.close();
-  if (wasPicker && document.activeElement === document.body) {
+  if (picker === 'read') {
+    screen.querySelector('.read-more')?.focus({preventScroll: true});
+  } else if (picker && document.activeElement === document.body) {
     screen.querySelector('h2')?.focus({preventScroll: true});
   }
   menuSheet.removeAttribute('data-inbox-picker');
@@ -2707,12 +2743,17 @@ function markInboxState() {
   }
 }
 
-function openInboxPicker({ fromHold = false } = {}) {
-  if (!canPickInboxState() || menuSheet.open || navigationSwipe || screenPush) return;
+function pickerFor(target) {
+  if (target.closest('.read-more')) return 'read';
+  if (canPickInboxState()) return 'state';
+}
+
+function openInboxPicker(picker, { fromHold = false } = {}) {
+  if (!picker || menuSheet.open || navigationSwipe || screenPush) return;
   hideDemoControls();
-  menuSheet.setAttribute('data-inbox-picker', '');
-  menuSheet.setAttribute('aria-labelledby', 'inbox-picker-title');
-  markInboxState();
+  menuSheet.dataset.inboxPicker = picker;
+  menuSheet.setAttribute('aria-labelledby', picker === 'read' ? 'read-picker-title' : 'inbox-picker-title');
+  if (picker === 'state') markInboxState();
   fitInboxPicker();
   menuSheet.showModal();
   // Only the open dialog is interactive, so keep the WebKit switch inside it.
@@ -2752,7 +2793,7 @@ document.addEventListener('pointerdown', event => {
   cancelDemoPress();
   suppressDemoPressClick = false;
   if (!event.isPrimary || event.button !== 0 || !app.contains(event.target)) return;
-  const picker = canPickInboxState();
+  const picker = pickerFor(event.target);
   const homeTouch = document.documentElement.hasAttribute('data-home-screen') && event.pointerType === 'touch';
   if (!picker && !homeTouch && !onSnotHome()) return;
   hideDemoControls();
@@ -2763,7 +2804,7 @@ document.addEventListener('pointerdown', event => {
     suppressDemoPressClick = true;
     if (onSnotHome()) return openSnotPicker();
     if (picker) {
-      openInboxPicker({ fromHold: true });
+      openInboxPicker(picker, { fromHold: true });
       return;
     }
     releaseGesture(event);
@@ -2793,13 +2834,14 @@ document.addEventListener('click', event => {
 }, true);
 
 app.addEventListener('contextmenu', event => {
-  if (onSnotHome() || canPickInboxState() || document.documentElement.hasAttribute('data-home-screen')) event.preventDefault();
+  if (onSnotHome() || pickerFor(event.target) || document.documentElement.hasAttribute('data-home-screen')) event.preventDefault();
 });
 app.addEventListener('keydown', event => {
-  if ((onSnotHome() || canPickInboxState()) && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) {
+  const picker = pickerFor(event.target);
+  if ((onSnotHome() || picker) && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) {
     event.preventDefault();
     if (onSnotHome()) openSnotPicker();
-    else openInboxPicker();
+    else openInboxPicker(picker);
   }
 });
 
@@ -2856,6 +2898,15 @@ menuToggle.addEventListener('click', () => {
   hideDemoControls();
 });
 menuSheet.addEventListener('click', event => {
+  const style = event.target.closest('[data-read-style]');
+  if (style && menuSheet.dataset.inboxPicker === 'read') {
+    readStyle = style.dataset.readStyle;
+    screen.querySelector('.read-more').classList.toggle('read-filled', readStyle === 'filled');
+    for (const button of menuSheet.querySelectorAll('[data-read-style]')) {
+      button.setAttribute('aria-pressed', String(button === style));
+    }
+    return dismissSheet(menuSheet);
+  }
   const control = event.target.closest('.snot-picker button');
   if (control && onSnotHome()) {
     if (control.hasAttribute('data-tilt')) return toggleTilt();
