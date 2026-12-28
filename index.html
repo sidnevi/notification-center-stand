@@ -858,11 +858,12 @@ button.dashboard-icon:hover { background: #ffffff25; }
   font-weight: 500;
 }
 .read-more.read-filled:active { background: #48484a; }
-.read-picker h2 { margin: 0 4px 16px; font-size: 22px; }
+.read-picker h2, .snot-picker h2 { margin: 0 4px 16px; font-size: 22px; }
 .read-picker .demo-link { min-height: 66px; padding: 10px 16px; border-radius: 18px; }
-.read-picker .demo-link[aria-pressed="true"]::after {
+:is(.read-picker, .snot-picker) .demo-link[aria-pressed="true"]::after {
   content: "";
   margin-left: auto;
+  flex: none;
   width: 7px;
   height: 14px;
   border: solid #66a3ff;
@@ -1231,7 +1232,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
 }
 .demo-link.demo-subitem { padding-inline-start: 64px; }
 .demo-link:hover, .demo-variant:hover { background: #ffffff0d; }
-.demo-link[aria-pressed="true"], .demo-variant[aria-pressed="true"] { background: #ffffff19; }
+.demo-link[aria-pressed="true"], .demo-variant[aria-pressed="true"], .demo-link[data-all-scenarios] { background: #ffffff19; }
 .demo-home-icon {
   display: grid;
   place-items: center;
@@ -1893,22 +1894,27 @@ button.dashboard-icon:hover { background: #ffffff25; }
 
 .demo-menu-sheet:not([data-snot-picker]) .snot-picker,
 .demo-menu-sheet[data-snot-picker] .inbox-picker { display: none; }
-.snot-picker .demo-link { min-height: 46px; padding-inline: 16px; }
+.snot-picker :is([data-status], [data-tilt], .snot-actions button) { min-height: 46px; padding-inline: 16px; }
 .snot-picker [data-status]::before { content: ''; width: 16px; height: 16px; border-radius: 50%; background: var(--swatch); }
 .snot-picker [hidden] { display: none; }
 .snot-tabs { display: flex; padding: 3px; border-radius: 12px; background: #ffffff10; margin-bottom: 12px; }
 .snot-tabs button { flex: 1; min-height: 38px; border-radius: 9px; color: #b6bbc3; font-size: 13px; font-weight: 600; }
 .snot-tabs [aria-pressed=true] { color: #fff; background: #ffffff24; }
-.snot-picker [data-event] { gap: 12px; padding: 10px 12px; border-radius: 20px; font-weight: 600; }
-.snot-picker [data-event] small { display: block; color: #b6bbc3; font-size: 13px; line-height: 18px; font-weight: 400; }
-.snot-picker [data-event] svg { width: 40px; height: 40px; flex: none; border-radius: 12px; background: #ffffff0d; }
-.snot-picker [data-event][aria-pressed=true] { background: #66a3ff1c; color: #92beff; }
-.snot-picker .demo-link[aria-pressed=true]::after { content: '✓'; margin-left: auto; }
+.snot-picker [data-event] { padding-inline-end: 20px; }
+.snot-picker [data-event] small { display: block; color: var(--secondary); font-size: 13px; line-height: 18px; }
+.snot-picker [data-event] svg { width: 40px; height: 40px; flex: none; border-radius: 50%; background: #ffffff0d; }
 .snot-actions { display: flex; gap: 8px; margin-block: 12px; }
 .snot-actions button { background: #ffffff10; flex: 1; justify-content: center; }
 .snot-picker p { margin: 4px 16px 8px; font-size: 14px; color: #b6bbc3; }
-.snot-picker h2 { margin: 0 16px 12px; font-size: 22px; }
 .snot-picker [data-tilt] { color: #80b6ff; }
+.snot-picker [data-all-scenarios] { width: 100%; }
+.snot-picker [data-all-scenarios]:is(:hover, :active) { background: #ffffff26; }
+@media (max-height: 660px) {
+  .snot-picker h2 { position: absolute; inset: 16px 64px auto; line-height: 44px; margin: 0; text-align: center; }
+  .snot-picker p { margin: 0 8px 4px; }
+  .snot-actions { margin-block: 8px; }
+  .snot-tabs { margin-bottom: 8px; }
+}
 .app[data-view=main]:has(.snot-stage) { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 </style>
 <meta name="theme-color" content="#000000">
@@ -2015,7 +2021,10 @@ button.dashboard-icon:hover { background: #ffffff25; }
         <button class="demo-link" data-snot-toggle></button>
         <button class="demo-link" data-replay>Повторить</button>
       </div>
-      <button class="demo-link" data-all-scenarios>Все сценарии</button>
+      <button type="button" class="demo-link" data-all-scenarios>
+        <span class="demo-home-icon"><img class="light-ink" src="assets/demo-menu-home.svg" alt=""></span>
+        Все сценарии
+      </button>
     </div>
     <div class="demo-sidebar inbox-picker">
       <span id="inbox-picker-title" hidden>Состояние ЦУ</span>
