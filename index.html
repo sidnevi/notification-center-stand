@@ -415,23 +415,23 @@ svg { display: block; flex-shrink: 0; }
 }
 .avatar img { display: block; }
 .notice .avatar img { transform: scale(.75); }
-.deck.hint-active { --hint-cycle: 4200ms ease-in-out 480ms infinite; }
-.deck.hint-active[data-intro] { --hint-cycle: 4200ms ease-in-out 2360ms infinite; }
+/* One demonstration after the question. Card, glow and captions share the same clock. */
+.deck.hint-active { --hint-cycle: 4200ms ease-in-out 2360ms; }
 .deck.hint-active .notice[data-depth="0"] { animation: swipe-hint var(--hint-cycle); }
 .deck.hint-active .swipe-glow.yes { animation: hint-right var(--hint-cycle); }
 .deck.hint-active .swipe-glow.no { animation: hint-left var(--hint-cycle); }
 @keyframes swipe-hint {
-  0%, 25%, 30%, 55%, 100% { transform: none; }
-  10%, 15% { transform: translateX(-18px) rotate(-4deg); }
-  40%, 45% { transform: translateX(18px) rotate(4deg); }
+  0%, 40%, 80%, 100% { transform: none; }
+  10%, 30% { transform: translateX(-18px) rotate(-4deg); }
+  50%, 70% { transform: translateX(18px) rotate(4deg); }
 }
 @keyframes hint-left {
-  0%, 25%, 100% { opacity: 0; }
-  10%, 15% { opacity: 1; }
+  0%, 40%, 100% { opacity: 0; }
+  10%, 30% { opacity: 1; }
 }
 @keyframes hint-right {
-  0%, 30%, 55%, 100% { opacity: 0; }
-  40%, 45% { opacity: 1; }
+  0%, 40%, 80%, 100% { opacity: 0; }
+  50%, 70% { opacity: 1; }
 }
 .welcome {
   position: relative;
@@ -813,11 +813,30 @@ button.dashboard-icon:hover { background: #ffffff25; }
 @keyframes hint-label-in {
   from { opacity: 0; transform: translateY(5px); }
 }
+/* Switch directly between actions at the centre (40%) without flashing the hand. */
+.deck.hint-active .deck-hint[data-prompt] .swipe-prompt { animation: hint-prompt var(--hint-cycle); }
+.deck.hint-active .deck-hint[data-prompt] .swipe-off { animation: hint-disable var(--hint-cycle); }
+.deck.hint-active .deck-hint[data-prompt] .swipe-on { animation: hint-enable var(--hint-cycle); }
 .deck.hint-active .swipe-prompt img { animation: hint-hand var(--hint-cycle); }
+@keyframes hint-prompt {
+  0%, 3%, 78%, 100% { opacity: 1; transform: none; }
+  5% { opacity: 0; transform: translateY(-5px); }
+  75% { opacity: 0; transform: translateY(5px); }
+}
+@keyframes hint-disable {
+  0%, 5% { opacity: 0; transform: translateY(5px); }
+  7%, 38% { opacity: 1; transform: none; }
+  40%, 100% { opacity: 0; transform: translateY(-5px); }
+}
+@keyframes hint-enable {
+  0%, 40% { opacity: 0; transform: translateY(5px); }
+  42%, 73% { opacity: 1; transform: none; }
+  75%, 100% { opacity: 0; transform: translateY(-5px); }
+}
 @keyframes hint-hand {
-  0%, 25%, 30%, 55%, 100% { transform: none; }
-  10%, 15% { transform: translateX(-3px) rotate(-8deg); }
-  40%, 45% { transform: translateX(3px) rotate(8deg); }
+  0%, 40%, 80%, 100% { transform: none; }
+  4%, 30% { transform: translateX(-3px) rotate(-8deg); }
+  50%, 76% { transform: translateX(3px) rotate(8deg); }
 }
 @keyframes deck-hint-in {
   from { opacity: 0; transform: scale(.6); }
@@ -2929,7 +2948,7 @@ function deckMarkup(cardIndex) {
     <div class="notice-copy"><h3 class="notice-title">${example.title}</h3><p class="notice-text">${example.text}</p></div>
     ${notificationAvatar(example.category)}
   </article>`).join('');
-  return `<div class="deck${animateHint ? ' hint-active' : ''}" ${animateHint ? 'data-swipe-hint data-intro' : ''}>
+  return `<div class="deck${animateHint ? ' hint-active' : ''}" ${animateHint ? 'data-intro' : ''}>
     <header class="deck-heading">
       <h2 class="screen-title" tabindex="-1" aria-describedby="deck-instruction">
         <span class="deck-title">
@@ -4567,9 +4586,6 @@ function releaseGesture(event) {
   card.style.transform = '';
   card.style.opacity = '';
   preview(card, '');
-  if (index === 0 && deck.hasAttribute('data-swipe-hint') && !reducedMotion.matches) {
-    deck.classList.add('hint-active');
-  }
 }
 
 for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
