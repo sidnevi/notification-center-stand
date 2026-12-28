@@ -3938,6 +3938,8 @@ function completeNavigation(panel) {
 
 function settleNavigationSwipe(commit) {
   const { progress, panel, resize } = navigationSwipe;
+  // Keep the single tick inside the gesture that commits the new sheet position.
+  if (commit && resize && resize.from !== resize.to) lightHaptic();
   const end = commit ? 1 : 0;
   const duration = reducedMotion.matches || progress === end ? 0 : 110 + 160 * Math.abs(end - progress);
   const started = performance.now();
