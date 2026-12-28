@@ -4041,7 +4041,7 @@ function positionNavigationSwipe(progress) {
     Object.assign(layer.style, backgroundPose(progress));
     return;
   }
-  panel.style.translate = `0 ${progress * 100}%`;
+  panel.style.translate = `0 calc(${progress} * (100% + var(--inset, 0px)))`;
   if (!layer) {
     const backdrop = panel.closest('.longread') ?? panel;
     backdrop.style.setProperty('--backdrop-opacity', 1 - progress);
@@ -4110,6 +4110,21 @@ function dismissSheet(panel) {
   settleNavigationSwipe(true);
 }
 
+// Use the last 100 ms of finger travel, even beyond the compact stop.
+function trackSheetFlick(samples, time, offset) {
+  const last = samples.at(-1);
+  // Finger-up often repeats the last move a frame later. A longer hold cancels momentum.
+  if (last && Math.abs(offset - last.offset) < 1) return time - last.time <= 60 && last.flick;
+  if (last && offset < last.offset - 4) samples.length = 0;
+  while (samples.length && time - samples[0].time > 100) samples.shift();
+  const start = samples[0] ?? { time, offset };
+  const elapsed = time - start.time;
+  const travel = offset - start.offset;
+  const flick = elapsed > 0 && travel >= 36 && travel / elapsed >= .9;
+  samples.push({ time, offset, flick });
+  return flick;
+}
+
 // Touch events let a scrollable sheet retain native scrolling until a downward pull at the top.
 function installNavigationSwipes(root) {
   let drag;
@@ -4131,7 +4146,7 @@ function installNavigationSwipes(root) {
     const panel = sheet || appPage;
     const scale = menu ? 1 : frameScale;
     const distance = sheet ? panel.offsetHeight : panel.offsetWidth;
-    drag = { panel, sheet, scroller, scale, distance, x: point.clientX, y: point.clientY, view, offset: 0 };
+    drag = { panel, sheet, scroller, scale, distance, x: point.clientX, y: point.clientY, time: event.timeStamp, view, offset: 0 };
   }
 
   function move(event) {
@@ -4156,26 +4171,38 @@ function installNavigationSwipes(root) {
       cancelDemoPress();
       drag.direction = resize ? Math.sign(dy) : 1;
       if (resize) {
+        if (step === 1 && dy > 0) drag.pull = [{ time: drag.time, offset: 0 }];
         drag.swipe = startLongreadResize(panel, step - drag.direction);
         drag.distance = Math.max(1, drag.swipe.distance ?? drag.distance);
       } else if (!reducedMotion.matches) drag.swipe = startNavigationSwipe(panel);
     }
     if (event.cancelable) event.preventDefault();
+    if (drag.pull) trackSheetFlick(drag.pull, event.timeStamp, dy);
     drag.offset = Math.max(0, Math.min(drag.distance, along * drag.direction));
     if (drag.swipe && !reducedMotion.matches) {
       positionNavigationSwipe(Math.min(1, drag.swipe.start + drag.offset / drag.distance));
     }
   }
 
-  function finish(cancelled) {
+  function finish(release) {
     const current = drag;
     drag = null;
     if (!current?.active) return;
     const { panel, offset, distance, swipe } = current;
     const threshold = swipe?.resize ? Math.min(36, distance * .7) : Math.min(92, distance * .22);
-    const commit = !cancelled && offset >= threshold;
+    const commit = !!release && offset >= threshold;
     if (swipe) {
-      if (swipe === navigationSwipe) settleNavigationSwipe(commit);
+      if (swipe !== navigationSwipe) return;
+      if (commit && current.pull) {
+        const point = release.changedTouches?.[0] ?? release;
+        const dy = (point.clientY - current.y) / current.scale;
+        if (trackSheetFlick(current.pull, release.timeStamp, dy)) {
+          // Slide the current layout offscreen without snapping or ticking at the compact stop.
+          swipe.resize = null;
+          swipe.progress = 0;
+        }
+      }
+      settleNavigationSwipe(commit);
     } else if (commit && panel.isConnected && current.view === view && !screenPush && !moving) {
       completeNavigation(panel);
     }
@@ -4183,11 +4210,11 @@ function installNavigationSwipes(root) {
 
   root.addEventListener('touchstart', event => {
     if (event.touches.length === 1) start(event);
-    else finish(true);
+    else finish();
   }, {passive: true});
   root.addEventListener('touchmove', move, {passive: false});
-  root.addEventListener('touchend', () => finish(false));
-  root.addEventListener('touchcancel', () => finish(true));
+  root.addEventListener('touchend', finish);
+  root.addEventListener('touchcancel', () => finish());
   root.addEventListener('pointerdown', event => {
     if (event.pointerType === 'touch' || event.button !== 0 || !event.isPrimary) return;
     start(event);
@@ -4197,7 +4224,7 @@ function installNavigationSwipes(root) {
     window.addEventListener('pointermove', move, options);
     const stop = e => {
       controller.abort();
-      finish(e.type !== 'pointerup');
+      finish(e.type === 'pointerup' ? e : null);
     };
     for (const type of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(type, stop, options);
   });
