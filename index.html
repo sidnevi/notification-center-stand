@@ -4110,7 +4110,7 @@ function dismissSheet(panel) {
   settleNavigationSwipe(true);
 }
 
-// Use the last 100 ms of finger travel, even beyond the compact stop.
+// Use the last 100 ms of finger travel, even beyond the next sheet position.
 function trackSheetFlick(samples, time, offset) {
   const last = samples.at(-1);
   // Finger-up often repeats the last move a frame later. A longer hold cancels momentum.
@@ -4171,7 +4171,7 @@ function installNavigationSwipes(root) {
       cancelDemoPress();
       drag.direction = resize ? Math.sign(dy) : 1;
       if (resize) {
-        if (step === 1 && dy > 0) drag.pull = [{ time: drag.time, offset: 0 }];
+        if (dy > 0) drag.pull = [{ time: drag.time, offset: 0 }];
         drag.swipe = startLongreadResize(panel, step - drag.direction);
         drag.distance = Math.max(1, drag.swipe.distance ?? drag.distance);
       } else if (!reducedMotion.matches) drag.swipe = startNavigationSwipe(panel);
@@ -4197,7 +4197,7 @@ function installNavigationSwipes(root) {
         const point = release.changedTouches?.[0] ?? release;
         const dy = (point.clientY - current.y) / current.scale;
         if (trackSheetFlick(current.pull, release.timeStamp, dy)) {
-          // Slide the current layout offscreen without snapping or ticking at the compact stop.
+          // Slide the current layout offscreen without snapping or ticking at intermediate positions.
           swipe.resize = null;
           swipe.progress = 0;
         }
