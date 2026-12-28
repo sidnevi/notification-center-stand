@@ -992,8 +992,9 @@ button.dashboard-icon:hover { background: #ffffff25; }
 }
 .longread-sheet[data-step="1"] { --step: 1; }
 .longread-sheet[data-step="2"] { --step: 2; height: 100%; }
-.longread-sheet:not([data-step="2"]) .digest-chart,
-.longread-sheet[data-step="0"] .digest-story { touch-action: none; }
+.longread-sheet:not([data-step="2"]) .longread-body { touch-action: none; }
+.longread-sheet:not([data-step="2"]) .digest-story,
+.longread-sheet.sheet-foreground .digest-story { overflow-y: hidden; }
 .longread-sheet header {
   position: relative;
   flex: none;
@@ -1184,7 +1185,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
 .digest-fact span { padding-block: 4px; text-wrap: balance; }
 .longread-sheet[data-step="1"]:has(.digest-story) { height: min(76%, 660px); }
 .longread-sheet[data-step="0"] .story-content { display: none; }
-.digest-story { font-size: 16px; line-height: 23px; text-wrap: pretty; }
+.digest-story { font-size: 16px; line-height: 23px; text-wrap: pretty; overflow-anchor: none; }
 .digest-story:focus-visible { outline: 2px solid #a7c5ff; outline-offset: -3px; }
 .story-intro { margin: 0; font-size: 17px; line-height: 24px; }
 .story-content { opacity: min(1, var(--step)); }
@@ -2987,7 +2988,9 @@ function openLongread(initialStep = 1, trigger = screen.querySelector('.read-mor
     </section>
   </div>`);
   const sheet = screen.querySelector('.longread-sheet');
-  if (!classic) {
+  if (classic) {
+    bindStoryScroll(sheet);
+  } else {
     const chart = sheet.querySelector('.digest-chart');
     renderDigest(chart);
     bindDigest(chart);
@@ -4299,8 +4302,12 @@ function startLongreadResize(panel, to) {
   const scrollTop = body.scrollTop;
   const focusedItem = panel.querySelector('.digest-day:focus, .digest-categories summary:focus');
   const keepScroll = body.matches('.digest-story') && to > 0;
-  swipe.resize = { from, to, body, scrollTop, focusedItem, keepScroll };
-  if (reducedMotion.matches) return swipe;
+  swipe.resize = { from, to, body, scrollTop, focusedItem, keepScroll, targetScroll: keepScroll ? scrollTop : 0 };
+  if (reducedMotion.matches) {
+    // The full sheet is flush with the top of its container.
+    if (keepScroll && to === 2) swipe.distance = panel.offsetTop;
+    return swipe;
+  }
   const height = panel.offsetHeight;
   const top = panel.offsetTop;
   panel.dataset.step = to;
@@ -4314,13 +4321,15 @@ function startLongreadResize(panel, to) {
 }
 
 function positionNavigationSwipe(progress) {
-  const { panel, layer, page, resize } = navigationSwipe;
+  const { panel, layer, page, resize, progress: previous } = navigationSwipe;
   navigationSwipe.progress = progress;
   if (resize) {
     const { from, to, height, change, body, scrollTop } = resize;
     panel.style.setProperty('--step', from + (to - from) * progress);
     panel.style.height = `${height + change * progress}px`;
-    if (scrollTop) body.scrollTop = resize.keepScroll ? scrollTop : scrollTop * (1 - progress);
+    if (resize.keepScroll && (scrollTop || progress === 1 || previous === 1)) {
+      body.scrollTop = progress === 1 ? resize.targetScroll : scrollTop;
+    } else if (scrollTop) body.scrollTop = scrollTop * (1 - progress);
     return;
   }
   if (panel === appPage) {
@@ -4350,7 +4359,7 @@ function clearNavigationSwipe(commit = false) {
     panel.style.removeProperty('--step');
     panel.style.removeProperty('height');
     handle.setAttribute('aria-label', longreadHandleLabel(step));
-    resize.body.scrollTop = commit && !resize.keepScroll ? 0 : resize.scrollTop;
+    resize.body.scrollTop = commit ? resize.targetScroll : resize.scrollTop;
     if (resize.focusedItem) {
       const item = resize.focusedItem;
       (item.getClientRects().length ? item : handle).focus({ preventScroll: true });
@@ -4412,7 +4421,43 @@ function trackSheetFlick(samples, time, offset) {
   return flick;
 }
 
-// Touch events let a scrollable sheet retain native scrolling until a downward pull at the top.
+// The sheet consumes the first part of the movement. Only the remainder scrolls the document.
+function storyScrollOffset(start, travel, distance) {
+  return start + Math.max(0, travel - distance);
+}
+
+function bindStoryScroll(sheet) {
+  const body = sheet.querySelector('.digest-story');
+  let wheelSwipe;
+  let travel;
+  function expand(event, delta) {
+    if (sheet.dataset.step === '2' && !navigationSwipe) return;
+    event.preventDefault();
+    if (navigationSwipe && navigationSwipe !== wheelSwipe) return;
+    const start = !navigationSwipe;
+    if (start) {
+      wheelSwipe = startLongreadResize(sheet, 2);
+      travel = 0;
+    }
+    // Trackpads send a series of small deltas while the sheet is opening.
+    travel += delta;
+    const { resize, distance } = wheelSwipe;
+    resize.targetScroll = event.key === 'End' ? body.scrollHeight : storyScrollOffset(resize.scrollTop, travel, distance);
+    if (start) settleNavigationSwipe(true);
+  }
+
+  body.addEventListener('wheel', event => {
+    if (event.ctrlKey || event.deltaY <= Math.abs(event.deltaX)) return;
+    const unit = event.deltaMode === 1 ? 23 : event.deltaMode === 2 ? body.clientHeight : 1;
+    expand(event, event.deltaY * unit / frameScale);
+  }, { passive: false });
+  body.addEventListener('keydown', event => {
+    if (event.shiftKey || !['ArrowDown', 'PageDown', ' ', 'End'].includes(event.key)) return;
+    expand(event, 0);
+  });
+}
+
+// Fully expanded sheets use native scrolling until a downward pull at the top.
 function installNavigationSwipes(root) {
   let drag;
   let blockClick = false;
@@ -4424,7 +4469,8 @@ function installNavigationSwipes(root) {
     const menu = root === menuSheet;
     const sheet = menu ? menuSheet : event.target.closest('.welcome, .longread-sheet');
     const scroller = event.target.closest('.longread-body') ?? sheet;
-    if (sheet ? sheet.inert || scroller.scrollTop > 0 : back.hidden || nav.hidden || nav.inert) return;
+    const story = sheet?.dataset.step === '1' && scroller.matches('.digest-story');
+    if (sheet ? sheet.inert || (!story && scroller.scrollTop > 0) : back.hidden || nav.hidden || nav.inert) return;
     const point = event.touches ? event.touches[0] : event;
     if (menu) {
       const bounds = menuSheet.getBoundingClientRect();
@@ -4433,7 +4479,7 @@ function installNavigationSwipes(root) {
     const panel = sheet || appPage;
     const scale = menu ? 1 : frameScale;
     const distance = sheet ? panel.offsetHeight : panel.offsetWidth;
-    drag = { panel, sheet, scroller, scale, distance, x: point.clientX, y: point.clientY, time: event.timeStamp, view, offset: 0 };
+    drag = { panel, sheet, scroller, story, scale, distance, x: point.clientX, y: point.clientY, time: event.timeStamp, view, offset: 0 };
   }
 
   function move(event) {
@@ -4448,13 +4494,8 @@ function installNavigationSwipes(root) {
     if (!drag.active) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
       const step = panel.matches('.longread-sheet') ? Number(panel.dataset.step) : null;
-      // In the article, swiping up scrolls the text. The handle still expands the sheet.
-      if (step === 1 && dy < 0 && drag.scroller.matches('.digest-story')) {
-        drag = null;
-        return;
-      }
       const resize = step !== null && (dy < 0 ? step < 2 : step > 0);
-      if ((resize ? Math.abs(along) : along) <= Math.abs(across) * 1.3 || drag.scroller?.scrollTop > 0 || !event.cancelable) {
+      if ((resize ? Math.abs(along) : along) <= Math.abs(across) * 1.3 || (!drag.story && drag.scroller?.scrollTop > 0) || !event.cancelable) {
         drag = null;
         return;
       }
@@ -4471,6 +4512,10 @@ function installNavigationSwipes(root) {
     if (event.cancelable) event.preventDefault();
     if (drag.pull) trackSheetFlick(drag.pull, event.timeStamp, dy);
     drag.offset = Math.max(0, Math.min(drag.distance, along * drag.direction));
+    if (drag.story && drag.direction < 0) {
+      const { resize } = drag.swipe;
+      resize.targetScroll = storyScrollOffset(resize.scrollTop, -dy, drag.distance);
+    }
     if (drag.swipe && !reducedMotion.matches) {
       positionNavigationSwipe(Math.min(1, drag.swipe.start + drag.offset / drag.distance));
     }
