@@ -774,8 +774,17 @@ button.dashboard-icon:hover { background: #ffffff25; }
   text-align: center;
   pointer-events: none;
   transform-origin: 50% -10px;
+  transition: opacity 100ms ease-out, transform 130ms ease-out, visibility 110ms;
+}
+.deck-hint:not([data-prompt], [data-swipe]) {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-4px) scale(.96);
+}
+.deck[data-intro] .deck-hint[data-prompt] {
   animation: deck-hint-in 300ms 400ms cubic-bezier(.2,.8,.25,1) backwards;
 }
+.swipe-zone:has(.deck-hint[data-swipe]) .card-choice { visibility: hidden; }
 /* The opaque bubble covers the translucent tip's bottom pixel. */
 .deck-hint .inline-hint {
   display: grid;
@@ -790,14 +799,19 @@ button.dashboard-icon:hover { background: #ffffff25; }
   align-items: center;
   gap: 8px;
   opacity: 0;
-  transition: opacity 50ms ease-out;
+  transition: opacity 55ms ease-in, transform 65ms ease-in;
+  transform: translateY(-5px);
 }
-.deck-hint:not([data-swipe]) .swipe-prompt,
+.deck-hint[data-prompt]:not([data-swipe]) .swipe-prompt,
 .deck-hint[data-swipe="no"] .swipe-off,
 .deck-hint[data-swipe="yes"] .swipe-on,
 .deck-hint[data-swipe="skip"] .swipe-skip {
   opacity: 1;
-  @media (prefers-reduced-motion: no-preference) { transition: opacity 70ms 40ms ease-in; }
+  transform: none;
+  animation: hint-label-in 95ms 45ms ease-out backwards;
+}
+@keyframes hint-label-in {
+  from { opacity: 0; transform: translateY(5px); }
 }
 .deck.hint-active .swipe-prompt img { animation: hint-hand var(--hint-cycle); }
 @keyframes hint-hand {
@@ -805,12 +819,8 @@ button.dashboard-icon:hover { background: #ffffff25; }
   10%, 15% { transform: translateX(-3px) rotate(-8deg); }
   40%, 45% { transform: translateX(3px) rotate(8deg); }
 }
-.deck-hint.leaving { animation: deck-hint-out 160ms ease-out forwards; }
 @keyframes deck-hint-in {
   from { opacity: 0; transform: scale(.6); }
-}
-@keyframes deck-hint-out {
-  to { opacity: 0; transform: translateY(-4px) scale(.96); }
 }
 .shortcuts {
   display: grid;
@@ -1486,28 +1496,35 @@ button.dashboard-icon:hover { background: #ffffff25; }
     .deck .screen-title { font-size: 24px; }
     .deck-hint { top: calc(100% + 30px); }
   }
-  .deck-play { grid-template-rows: minmax(24px, 1fr) auto minmax(24px, 1fr); }
+  /* The action hint and the save button can now be visible together. */
+  .deck-play { grid-template-rows: minmax(8px, 1fr) auto minmax(86px, 1fr); min-height: 0; }
   .deck-actions {
     flex: none;
     position: static;
     margin: 0 -8px 12px;
   }
-  @media (max-height: 520px) {
+  @media (max-height: 580px) {
     .app[data-view="deck"] > .app-page > .nav { height: 54px; padding-top: 0; }
     .deck { padding-block: 0; }
     .deck .screen-title { font-size: 20px; }
-    /* Keep room for the hint above the skip button, even after it fades. */
-    .deck-play { grid-template-rows: minmax(4px, 1fr) auto minmax(48px, 1fr); min-height: 0; }
+    .deck-play { grid-template-rows: minmax(4px, 1fr) auto minmax(78px, 1fr); }
+    .deck-hint { top: calc(100% + 26px); }
     .notice { min-height: 0; padding-block: 10px; }
     .deck-actions { grid-template-rows: 44px 44px; margin-bottom: 8px; }
     .deck-save, .deck-skip { min-height: 44px; padding: 8px; }
     @media (min-width: 500px) {
-      .deck-play { grid-template-rows: minmax(4px, 1fr) auto minmax(32px, 1fr); }
-      .deck-actions { grid-template: 44px / minmax(248px, 1fr) 1fr; }
-      .deck-hint { inset: calc(100% + 26px) calc(50% + 3px) auto -8px; }
+      .deck-actions { grid-template: 44px / 1fr 1fr; }
       .deck .screen-title { min-block-size: 0; }
       .card-category, .next-category { white-space: normal; }
     }
+  }
+  @media (max-height: 360px) and (min-width: 500px) {
+    .app[data-view="deck"] > .app-page > .nav { height: 46px; }
+    .deck-play { grid-template-rows: minmax(4px, 1fr) auto minmax(66px, 1fr); }
+    .notice { padding-block: 6px; }
+    .notice-title { margin-bottom: 4px; }
+    .deck-hint .inline-hint { min-height: 36px; }
+    .deck-actions { margin-bottom: 4px; }
   }
   .app .completion-toast {
     inset-block-start: var(--status-bar-height);
@@ -2929,13 +2946,13 @@ function deckMarkup(cardIndex) {
         <span class="swipe-glow no" aria-hidden="true"></span>
         <div class="card-stack">${cards}</div>
         <p class="card-choice" hidden></p>
-        ${hintPending ? `<p class="deck-hint" aria-hidden="true">
+        <p class="deck-hint" aria-hidden="true" ${hintPending ? 'data-prompt' : ''}>
           <img class="hint-tail" src="assets/balance-tail.svg" alt="">
           <span class="inline-hint">
-            <span class="swipe-prompt">
+            ${hintPending ? `<span class="swipe-prompt">
               <img src="assets/hint-hand-tap.svg" width="24" height="24" alt="">
               Смахни, чтобы выбрать
-            </span>
+            </span>` : ''}
             <span class="swipe-off">
               <img src="assets/hint-arrow-left.svg" width="24" height="24" alt="">
               Отключить уведомления
@@ -2949,7 +2966,7 @@ function deckMarkup(cardIndex) {
               Пропустить карточку
             </span>
           </span>
-        </p>` : ''}
+        </p>
       </div>
     </div>
     <div class="deck-actions">
@@ -3202,6 +3219,7 @@ function render(focusTarget = '') {
   nav.inert = false;
   window.clearTimeout(emptySleepTimer);
   app.querySelector('.completion-toast')?.remove();
+  window.clearTimeout(gesture?.hintTimer);
   gesture = null;
   const previous = app.dataset.view;
   paintPage(app, view);
@@ -3732,23 +3750,26 @@ function restart() {
   }
   const hint = screen.querySelector('.deck-hint');
   const entrance = reducedMotion.matches ? 0 : 700;
-  window.setTimeout(() => dismissDeckHint(hint), entrance + 7000);
+  window.setTimeout(() => hint.removeAttribute('data-prompt'), entrance + 7000);
 }
 
-function dismissDeckHint(hint) {
-  if (!hint?.isConnected || hint.classList.contains('leaving')) return;
-  if (reducedMotion.matches) return hint.remove();
-  hint.classList.add('leaving');
-  hint.addEventListener('animationend', () => hint.remove(), { once: true });
-}
-
-function updateDeckHint(hint, direction, progress) {
-  if (!hint) return;
-  // Ignore slight finger movement until the swipe has a clear direction.
-  const next = progress >= .15 ? direction : undefined;
-  if (hint.dataset.swipe === next) return;
-  if (next) hint.dataset.swipe = next;
-  else delete hint.dataset.swipe;
+function updateDeckHint(drag, direction, progress) {
+  const next = progress >= .15 ? direction : '';
+  if (next === drag.pendingHint) return;
+  drag.pendingHint = next;
+  window.clearTimeout(drag.hintTimer);
+  const { hint } = drag;
+  const current = hint.dataset.swipe || '';
+  if (current === next) return;
+  // Show the first action immediately. Ignore brief reversals through the centre.
+  if (!current) {
+    hint.dataset.swipe = next;
+    return;
+  }
+  drag.hintTimer = window.setTimeout(() => {
+    if (next) hint.dataset.swipe = next;
+    else delete hint.dataset.swipe;
+  }, next ? 65 : 90);
 }
 
 function showInbox(destination = 'inbox') {
@@ -3778,6 +3799,13 @@ function preview(card, direction) {
   const deck = card.closest('.deck');
   deck.classList.remove('hint-active');
   deck.dataset.direction = direction;
+}
+
+function upwardCardPose(dx, dy) {
+  // Keep responding to the finger beyond the 64px skip threshold and the travel limit.
+  const rise = Math.max(0, -dy - Math.abs(dx));
+  const lift = 1 - Math.exp(-rise / 165);
+  return { scale: 1 - .4 * lift, opacity: 1 - .9 * lift * lift };
 }
 
 function cardSwipe(dx, dy, horizontalThreshold) {
@@ -3822,7 +3850,9 @@ function decide(card, direction, dy = 0) {
   moving = true;
   const skipping = direction === 'skip';
   const deck = card.closest('.deck');
-  dismissDeckHint(deck.querySelector('.deck-hint'));
+  const hint = deck.querySelector('.deck-hint');
+  hint.removeAttribute('data-prompt');
+  delete hint.dataset.swipe;
   const remaining = Array.from(card.parentElement.children).slice(1);
   const example = examples[index];
   const sign = direction === 'yes' ? 1 : -1;
@@ -3833,7 +3863,7 @@ function decide(card, direction, dy = 0) {
   card.setAttribute('aria-hidden', 'true');
   preview(card, skipping ? '' : direction);
   card.style.transform = skipping
-    ? `translateY(${dy - 58}px) scale(.56)`
+    ? `translateY(${Math.max(-160, dy) - 58}px) scale(.56)`
     : `translateX(${sign * 410}px) rotate(${sign * 18}deg)`;
   card.style.opacity = '0';
 
@@ -4499,10 +4529,12 @@ screen.addEventListener('pointermove', event => {
   // Follow an upward drag without lifting the card during a sideways swipe.
   const distance = Math.abs(dx);
   const verticalOffset = Math.max(-160, Math.min(8, dy * .16, dy + distance));
+  const { scale, opacity } = upwardCardPose(dx, dy);
   const rotation = Math.atan2(pose.b, pose.a) * 180 / Math.PI;
-  gesture.card.style.transform = `translate(${offset + pose.e * blend}px, ${verticalOffset + pose.f * blend}px) rotate(${offset * .075 + rotation * blend}deg)`;
+  gesture.card.style.transform = `translate(${offset + pose.e * blend}px, ${verticalOffset + pose.f * blend}px) rotate(${offset * .075 + rotation * blend}deg) scale(${scale})`;
+  gesture.card.style.opacity = opacity;
   const { direction, progress } = cardSwipe(dx, dy, gesture.threshold);
-  updateDeckHint(gesture.hint, direction, progress);
+  updateDeckHint(gesture, direction, progress);
   const isHorizontal = direction === 'yes' || direction === 'no';
   gesture.deck.style.setProperty('--drag-lift', .65 * progress);
   gesture.deck.style.setProperty('--swipe-glow-opacity', Math.sqrt(progress));
@@ -4515,7 +4547,8 @@ screen.addEventListener('pointermove', event => {
 
 function releaseGesture(event) {
   if (gesture?.pointer !== event.pointerId) return;
-  const { card, deck, hint, x, y, threshold } = gesture;
+  const { card, deck, hint, hintTimer, x, y, threshold } = gesture;
+  window.clearTimeout(hintTimer);
   gesture = null;
   const dx = (event.clientX - x) / frameScale;
   const dy = (event.clientY - y) / frameScale;
@@ -4529,9 +4562,10 @@ function releaseGesture(event) {
     decide(card, direction, dy);
     return;
   }
-  updateDeckHint(hint, '', 0);
+  delete hint.dataset.swipe;
   card.classList.remove('dragging');
   card.style.transform = '';
+  card.style.opacity = '';
   preview(card, '');
   if (index === 0 && deck.hasAttribute('data-swipe-hint') && !reducedMotion.matches) {
     deck.classList.add('hint-active');
