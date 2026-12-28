@@ -892,22 +892,34 @@ button.dashboard-icon:hover { background: #ffffff25; }
   animation: demo-backdrop-enter 300ms ease-out backwards;
 }
 .longread-sheet {
+  --step: 0;
+  --chart: min(1, var(--step));
+  --details: max(0, var(--step) - 1);
+  --inset: calc(16px - 8px * var(--step));
+  --bottom-radius: calc(36px * (1 - var(--details)));
   position: absolute;
-  inset: auto 8px 8px;
-  max-height: calc(100% - 16px);
+  inset: auto var(--inset) var(--inset);
+  max-height: calc(100% - 2 * var(--inset));
   display: flex;
   flex-direction: column;
   background: #1c1c1e;
-  border-radius: 36px;
+  border-radius: 36px 36px var(--bottom-radius) var(--bottom-radius);
   overflow: hidden;
   animation: sheet-push 300ms cubic-bezier(.22,.74,.27,1) both;
 }
+.longread-sheet[data-step="1"] { --step: 1; }
+.longread-sheet[data-step="2"] { --step: 2; height: 100%; }
+.longread-sheet:not([data-step="2"]) .longread-body { touch-action: none; }
 .longread-sheet header {
   position: relative;
   flex: none;
-  padding: 28px 20px 20px;
+  padding: 26px 20px 16px;
+  touch-action: none;
 }
-.longread-sheet header::before {
+.longread-handle { position: absolute; inset: 0; width: 100%; border-radius: 36px 36px 0 0; cursor: grab; }
+.longread-handle:active { cursor: grabbing; }
+.longread-handle:focus-visible { outline-offset: -4px; }
+.longread-handle::before {
   content: "";
   position: absolute;
   inset: 9px 0 auto;
@@ -920,9 +932,10 @@ button.dashboard-icon:hover { background: #ffffff25; }
 .longread-sheet h2 { margin: 0; font-size: 22px; line-height: 26px; letter-spacing: -.45px; }
 .longread-body {
   min-height: 0;
+  flex: 1 1 auto;
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  padding: 0 20px 20px;
+  padding: 0 20px 16px;
   scrollbar-width: thin;
   font-size: 15px;
   line-height: 21px;
@@ -965,10 +978,31 @@ button.dashboard-icon:hover { background: #ffffff25; }
   transition: color 180ms;
 }
 .digest-period button[aria-pressed="true"] { color: var(--text); font-weight: 500; }
-.digest-plot {
+.digest-visual {
   position: relative;
+  /* The summary strip gives way to the plot, its tooltip and weekday labels. */
+  height: calc(40px + var(--chart) * (var(--plot-height) + 45px));
+}
+.digest-ratio {
+  position: absolute;
+  inset: 16px 0 auto;
+  height: 8px;
   display: flex;
-  margin: 42px -4px 18px;
+  gap: 3px;
+  opacity: max(0, 1 - var(--chart) * 3);
+}
+.digest-ratio::before, .digest-ratio::after { content: ""; border-radius: 4px; }
+.digest-ratio::before { flex: var(--incoming); background: var(--received); }
+.digest-ratio::after { flex: var(--outgoing); background: var(--spent); }
+.longread-sheet[data-step="0"] .digest-plot,
+.longread-sheet:not([data-step="2"]) .digest-details { display: none; }
+.digest-plot {
+  position: absolute;
+  inset: auto -4px 18px;
+  display: flex;
+  opacity: var(--chart);
+  transform: scaleY(var(--chart));
+  transform-origin: bottom;
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -1045,6 +1079,15 @@ button.dashboard-icon:hover { background: #ffffff25; }
 .digest-out::before { background: var(--spent); }
 .digest-tip span::before { margin-right: 4px; width: 7px; height: 7px; }
 .digest-copy { margin: 18px 0 0; padding-top: 16px; border-top: 1px solid #ffffff17; color: #c3c4ca; text-wrap: pretty; }
+.digest-details { opacity: var(--details); }
+.digest-details h3 { margin: 24px 0 6px; font-size: 19px; line-height: 24px; }
+.digest-details dl, .digest-details dd { margin: 0; }
+.digest-details .operation-row { grid-template-columns: 1fr auto; }
+.digest-details .operation-row:last-child { border-bottom: 0; }
+.digest-details dt { display: flex; align-items: center; gap: 12px; }
+.digest-details .operation-row-icon { background: #ffffff10; }
+.digest-details dd { text-align: right; font-weight: 550; }
+.digest-details small { font-weight: 400; }
 @media (max-width: 365px) {
   .digest-period button { min-width: 52px; font-size: 13px; }
   .digest-net { font-size: 24px; line-height: 30px; }
@@ -1052,13 +1095,12 @@ button.dashboard-icon:hover { background: #ffffff25; }
 }
 @media (max-height: 740px) and (pointer: coarse) {
   .digest-chart { --plot-height: 106px; }
-  .digest-plot { margin-block-end: 12px; }
   .digest-copy { margin-top: 12px; padding-top: 12px; }
 }
 .longread-sheet .bottom-actions {
   position: relative;
   flex: none;
-  padding: 8px 16px max(16px, env(safe-area-inset-bottom, 0px));
+  padding: 8px 16px max(16px, var(--home-bar-height) - var(--inset));
 }
 .longread-sheet .bottom-actions::before {
   content: "";
@@ -1067,9 +1109,35 @@ button.dashboard-icon:hover { background: #ffffff25; }
   background: linear-gradient(transparent, #1c1c1e);
   pointer-events: none;
 }
-@media (max-height: 520px) and (pointer: coarse) {
-  .longread-sheet header { padding-block: 18px 10px; }
+@media (max-height: 640px) and (pointer: coarse) {
+  .longread-sheet header { padding-block: 20px 10px; }
   .longread-sheet .bottom-actions { padding-block-start: 6px; }
+}
+@media (max-height: 520px) and (pointer: coarse) {
+  .longread-sheet[data-step="0"] { max-height: 72%; }
+  .longread-sheet[data-step="1"] { max-height: 90%; }
+  .longread-sheet .primary { min-height: 44px; }
+}
+@media (min-width: 560px) and (max-height: 520px) and (pointer: coarse) {
+  .longread-sheet header { padding-block: 16px 4px; }
+  .digest-chart {
+    display: grid;
+    grid-template-columns: minmax(252px, 1fr) 1fr;
+    align-content: start;
+    column-gap: 24px;
+    padding-bottom: 8px;
+    --plot-height: clamp(42px, 40dvh - 84px, 98px);
+  }
+  .digest-heading h3 { font-size: 13px; }
+  .digest-net { font-size: 24px; line-height: 30px; }
+  .digest-period button { min-width: 52px; font-size: 13px; }
+  .digest-visual { grid-area: 1 / 2 / 3; height: calc(var(--plot-height) + 71px); }
+  .digest-plot { inset-block-end: 4px; }
+  .digest-legend { align-self: center; }
+  .digest-details { grid-column: 1 / -1; }
+  .longread-sheet[data-step="0"] .digest-visual { grid-area: 2 / 1; height: 16px; }
+  .longread-sheet[data-step="0"] .digest-ratio { inset-block-start: 8px; }
+  .longread-sheet[data-step="0"] .digest-legend { grid-area: 1 / 2 / 3; }
 }
 
 .completion-confetti {
@@ -1351,6 +1419,8 @@ button.dashboard-icon:hover { background: #ffffff25; }
 :root[data-home-screen] .stage:not([data-demo-controls]) :is(.demo-menu-toggle, .reset-first-visit) {
   display: none;
 }
+:root[data-home-screen] .stage:not([data-demo-controls]) .longread { inset-block-start: -24px; }
+.app:has(.longread) > .status { pointer-events: none; }
 
 .notice-copy, .notice .avatar {
   transition: opacity var(--card-settle), filter var(--card-settle);
@@ -2451,6 +2521,8 @@ function renderDigest(chart) {
   chart.querySelector('.digest-net').textContent = (change > 0 ? '+' : '') + money(change);
   chart.querySelector('.digest-in + dd').textContent = money(received);
   chart.querySelector('.digest-out + dd').textContent = money(spent);
+  chart.style.setProperty('--incoming', received);
+  chart.style.setProperty('--outgoing', spent);
   chart.querySelector('.digest-tip').hidden = true;
   chart.querySelectorAll('.digest-day').forEach((button, index) => {
     const offset = digestWeek.length - index - 1;
@@ -2468,11 +2540,18 @@ function renderDigest(chart) {
   const ratio = Number((received / spent).toFixed(1));
   const times = new Intl.PluralRules('ru-RU').select(ratio);
   const comparison = `${ratio.toLocaleString('ru-RU')} ${['few', 'other'].includes(times) ? 'раза' : 'раз'}`;
-  const [category, cost] = Object.keys(operationCategories)
+  const expenses = Object.keys(operationCategories)
     .map(name => [name, operationTotals(operationsFor(digestPeriod, name)).spent])
-    .sort((a, b) => b[1] - a[1])[0];
+    .filter(([, amount]) => amount > 0)
+    .sort((a, b) => b[1] - a[1]);
+  const [category, cost] = expenses[0];
   chart.querySelector('.digest-copy').textContent =
     `Поступления превысили списания в ${comparison}. На ${category.toLowerCase()} пришлось ${Math.round(100 * cost / spent)}% расходов.`;
+  chart.querySelector('.digest-details dl').innerHTML = expenses.map(([name, amount]) => `
+    <div class="operation-row">
+      <dt><span class="operation-row-icon"><img class="light-ink" src="assets/${operationCategories[name]}" alt=""></span>${name}</dt>
+      <dd>${money(amount)}<small>${Math.round(100 * amount / spent)}%</small></dd>
+    </div>`).join('');
 }
 
 function bindDigest(chart) {
@@ -2480,6 +2559,7 @@ function bindDigest(chart) {
   const tip = plot.querySelector('.digest-tip');
   const buttons = [...plot.querySelectorAll('.digest-day')];
   let scrubbing = false;
+  let touchStart;
   let touchDay = null;
   function highlight(button) {
     for (const item of buttons) item.setAttribute('aria-pressed', String(item === button));
@@ -2508,11 +2588,18 @@ function bindDigest(chart) {
   plot.addEventListener('pointerdown', event => {
     if (!event.isPrimary) return;
     scrubbing = false;
+    touchStart = event.pointerType === 'touch' ? { x: event.clientX, y: event.clientY } : null;
     // The tooltip may still show a day from the previous gesture.
-    touchDay = event.pointerType === 'touch' ? event.target.closest('.digest-day') : null;
+    touchDay = touchStart && event.target.closest('.digest-day');
   });
   plot.addEventListener('pointermove', event => {
     if (!event.isPrimary || navigationSwipe || (event.pointerType !== 'mouse' && !event.buttons)) return;
+    // Let a vertical pull resize the sheet without picking a day or firing a haptic.
+    if (touchStart) {
+      const dx = Math.abs(event.clientX - touchStart.x);
+      if (dx < 8 || dx <= Math.abs(event.clientY - touchStart.y)) return;
+      touchStart = null;
+    }
     const bounds = plot.getBoundingClientRect();
     const visible = buttons.filter(button => !button.inert);
     const index = Math.floor((event.clientX - bounds.left) * visible.length / bounds.width);
@@ -2528,9 +2615,9 @@ function bindDigest(chart) {
       highlight(button);
     }
   });
-  plot.addEventListener('pointerup', () => { touchDay = null; });
+  plot.addEventListener('pointerup', () => { touchStart = touchDay = null; });
   plot.addEventListener('pointercancel', () => {
-    touchDay = null;
+    touchStart = touchDay = null;
     highlight(null);
   });
   plot.addEventListener('pointerleave', event => {
@@ -2551,9 +2638,10 @@ function bindDigest(chart) {
 function openLongread() {
   if (screen.querySelector('.longread') || navigationSwipe || screenPush) return;
   screen.insertAdjacentHTML('beforeend', `<div class="longread">
-    <section class="longread-sheet" role="dialog" aria-modal="true" aria-labelledby="digest-title">
+    <section class="longread-sheet" data-step="0" role="dialog" aria-modal="true" aria-labelledby="digest-title">
       <header>
         <h2 tabindex="-1" id="digest-title">${digestTitle}</h2>
+        <button type="button" class="longread-handle" aria-keyshortcuts="ArrowUp ArrowDown" aria-label="Развернуть до графика"></button>
       </header>
       <div class="longread-body digest-chart" role="region" aria-label="Сводка по счёту">
         <div class="digest-heading">
@@ -2566,19 +2654,26 @@ function openLongread() {
               `<button type="button" data-period="${id}">${label}</button>`).join('')}
           </div>
         </div>
-        <div class="digest-plot" role="group" aria-label="Поступления и списания по дням">
-          ${digestWeek.map((_, index) => `<button type="button" class="digest-day" style="--index:${index}">
-            <span class="digest-stack"></span><span class="digest-label"></span>
-          </button>`).join('')}
-          <div class="digest-tip" hidden aria-hidden="true">
-            <strong></strong><span class="digest-in"></span><span class="digest-out"></span>
+        <div class="digest-visual">
+          <div class="digest-ratio" aria-hidden="true"></div>
+          <div class="digest-plot" role="group" aria-label="Поступления и списания по дням">
+            ${digestWeek.map((_, index) => `<button type="button" class="digest-day" style="--index:${index}">
+              <span class="digest-stack"></span><span class="digest-label"></span>
+            </button>`).join('')}
+            <div class="digest-tip" hidden aria-hidden="true">
+              <strong></strong><span class="digest-in"></span><span class="digest-out"></span>
+            </div>
           </div>
         </div>
         <dl class="digest-legend">
           <div><dt class="digest-in">Поступления</dt><dd></dd></div>
           <div><dt class="digest-out">Списания</dt><dd></dd></div>
         </dl>
-        <p class="digest-copy"></p>
+        <section class="digest-details">
+          <p class="digest-copy"></p>
+          <h3>Расходы по категориям</h3>
+          <dl></dl>
+        </section>
       </div>
       <div class="bottom-actions">
         <button type="button" class="primary" data-action="digest-operations">Посмотреть операции</button>
@@ -2588,6 +2683,22 @@ function openLongread() {
   const chart = screen.querySelector('.digest-chart');
   renderDigest(chart);
   bindDigest(chart);
+  const sheet = chart.closest('.longread-sheet');
+  const handle = sheet.querySelector('.longread-handle');
+  handle.addEventListener('click', () => {
+    const step = Number(sheet.dataset.step);
+    startLongreadResize(sheet, step === 2 ? 1 : step + 1);
+    settleNavigationSwipe(true);
+  });
+  sheet.querySelector('header').addEventListener('keydown', event => {
+    if (navigationSwipe || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const next = Number(sheet.dataset.step) + (event.key === 'ArrowUp' ? 1 : -1);
+    if (next < 0) return dismissSheet(sheet);
+    if (next > 2) return;
+    startLongreadResize(sheet, next);
+    settleNavigationSwipe(true);
+  });
   nav.inert = true;
   screen.querySelector('.inbox').inert = true;
   screen.querySelector('#digest-title').focus({ preventScroll: true });
@@ -3750,9 +3861,37 @@ function startNavigationSwipe(panel) {
   return navigationSwipe;
 }
 
+// Measure only at the two stops. Text wrapping and safe areas determine the actual travel.
+function startLongreadResize(panel, to) {
+  const swipe = startNavigationSwipe(panel);
+  const from = Number(panel.dataset.step);
+  const body = panel.querySelector('.longread-body');
+  const scrollTop = body.scrollTop;
+  const focusedDay = panel.querySelector('.digest-day:focus');
+  swipe.resize = { from, to, body, scrollTop, focusedDay };
+  if (reducedMotion.matches) return swipe;
+  const height = panel.offsetHeight;
+  const top = panel.offsetTop;
+  panel.dataset.step = to;
+  const change = panel.offsetHeight - height;
+  swipe.distance = Math.abs(panel.offsetTop - top);
+  Object.assign(swipe.resize, { height, change });
+  // Keep the larger layout mounted until the gesture settles, including on cancellation.
+  panel.dataset.step = Math.max(from, to);
+  positionNavigationSwipe(0);
+  return swipe;
+}
+
 function positionNavigationSwipe(progress) {
-  const { panel, layer, page } = navigationSwipe;
+  const { panel, layer, page, resize } = navigationSwipe;
   navigationSwipe.progress = progress;
+  if (resize) {
+    const { from, to, height, change, body, scrollTop } = resize;
+    panel.style.setProperty('--step', from + (to - from) * progress);
+    panel.style.height = `${height + change * progress}px`;
+    if (scrollTop) body.scrollTop = scrollTop * (1 - progress);
+    return;
+  }
   if (panel === appPage) {
     panel.style.transform = `translate3d(${progress * 100}%, 0, 0)`;
     Object.assign(layer.style, backgroundPose(progress));
@@ -3769,10 +3908,20 @@ function positionNavigationSwipe(progress) {
   layer.style.opacity = reveal * (.72 + progress * .28);
 }
 
-function clearNavigationSwipe() {
+function clearNavigationSwipe(commit = false) {
   if (!navigationSwipe) return;
-  const { panel, layer, frame } = navigationSwipe;
+  const { panel, layer, frame, resize } = navigationSwipe;
   cancelAnimationFrame(frame);
+  if (resize) {
+    const step = commit ? resize.to : resize.from;
+    const handle = panel.querySelector('.longread-handle');
+    panel.dataset.step = step;
+    panel.style.removeProperty('--step');
+    panel.style.removeProperty('height');
+    handle.setAttribute('aria-label', ['Развернуть до графика', 'Развернуть на весь экран', 'Свернуть до графика'][step]);
+    resize.body.scrollTop = commit ? 0 : resize.scrollTop;
+    if (resize.focusedDay) (step === 0 ? handle : resize.focusedDay).focus({ preventScroll: true });
+  }
   layer?.remove();
   panel.classList.remove('back-foreground', 'sheet-foreground');
   panel.style.removeProperty(panel === appPage ? 'transform' : 'translate');
@@ -3788,7 +3937,7 @@ function completeNavigation(panel) {
 }
 
 function settleNavigationSwipe(commit) {
-  const { progress, panel } = navigationSwipe;
+  const { progress, panel, resize } = navigationSwipe;
   const end = commit ? 1 : 0;
   const duration = reducedMotion.matches || progress === end ? 0 : 110 + 160 * Math.abs(end - progress);
   const started = performance.now();
@@ -3799,8 +3948,8 @@ function settleNavigationSwipe(commit) {
       navigationSwipe.frame = requestAnimationFrame(tick);
       return;
     }
-    clearNavigationSwipe();
-    if (commit) completeNavigation(panel);
+    clearNavigationSwipe(commit);
+    if (commit && !resize) completeNavigation(panel);
   }
   tick(started);
 }
@@ -3847,18 +3996,24 @@ function installNavigationSwipes(root) {
     const across = sheet ? dx : dy;
     if (!drag.active) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
-      if (along <= Math.abs(across) * 1.3 || drag.scroller?.scrollTop > 0 || !event.cancelable) {
+      const step = panel.matches('.longread-sheet') ? Number(panel.dataset.step) : null;
+      const resize = step !== null && (dy < 0 ? step < 2 : step > 0);
+      if ((resize ? Math.abs(along) : along) <= Math.abs(across) * 1.3 || drag.scroller?.scrollTop > 0 || !event.cancelable) {
         drag = null;
         return;
       }
       drag.active = true;
       blockClick = true;
       cancelDemoPress();
-      if (!reducedMotion.matches) drag.swipe = startNavigationSwipe(panel);
+      drag.direction = resize ? Math.sign(dy) : 1;
+      if (resize) {
+        drag.swipe = startLongreadResize(panel, step - drag.direction);
+        drag.distance = Math.max(1, drag.swipe.distance ?? drag.distance);
+      } else if (!reducedMotion.matches) drag.swipe = startNavigationSwipe(panel);
     }
     if (event.cancelable) event.preventDefault();
-    drag.offset = Math.max(0, Math.min(drag.distance, along));
-    if (drag.swipe) {
+    drag.offset = Math.max(0, Math.min(drag.distance, along * drag.direction));
+    if (drag.swipe && !reducedMotion.matches) {
       positionNavigationSwipe(Math.min(1, drag.swipe.start + drag.offset / drag.distance));
     }
   }
@@ -3868,7 +4023,8 @@ function installNavigationSwipes(root) {
     drag = null;
     if (!current?.active) return;
     const { panel, offset, distance, swipe } = current;
-    const commit = !cancelled && offset >= Math.min(92, distance * .22);
+    const threshold = swipe?.resize ? Math.min(36, distance * .7) : Math.min(92, distance * .22);
+    const commit = !cancelled && offset >= threshold;
     if (swipe) {
       if (swipe === navigationSwipe) settleNavigationSwipe(commit);
     } else if (commit && panel.isConnected && current.view === view && !screenPush && !moving) {
