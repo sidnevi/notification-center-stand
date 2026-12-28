@@ -1797,9 +1797,12 @@ button.dashboard-icon:hover { background: #ffffff25; }
 .snot-stage iframe { position: absolute; inset: 0; width: 100%; height: 33.34cqw; color-scheme: light; background: transparent; border: 0; visibility: hidden; pointer-events: none; }
 .snot-stage.show iframe { visibility: visible; animation: mobile-home-snot-bounce 620ms linear both; }
 .snot-stage.ready iframe { pointer-events: auto; clip-path: inset(0 0 34%); }
-.snot-stage.show .dashboard { --home-snot-offset: 20.267cqw; animation: mobile-home-content-bounce 620ms linear both; }
+.snot-stage.tall.ready iframe { clip-path: inset(0 0 22%); }
+.snot-stage .dashboard { --home-snot-offset: 20.267cqw; }
+.snot-stage.tall .dashboard { --home-snot-offset: 24cqw; }
+.snot-stage.show .dashboard { animation: mobile-home-content-bounce 620ms linear both; }
 .snot-stage.closing .dashboard { animation: snot-close 220ms cubic-bezier(.2,0,0,1) both; }
-@keyframes snot-close { from { transform: translateY(20.267cqw); } to { transform: none; } }
+@keyframes snot-close { from { transform: translateY(var(--home-snot-offset)); } to { transform: none; } }
 @keyframes mobile-home-snot-bounce {
   0% { top: -60px; animation-timing-function: cubic-bezier(.16,1,.3,1); }
   72% { top: 2px; animation-timing-function: cubic-bezier(.34,1.56,.64,1); }
@@ -1822,7 +1825,15 @@ button.dashboard-icon:hover { background: #ffffff25; }
 .demo-menu-sheet[data-snot-picker] .inbox-picker { display: none; }
 .snot-picker .demo-link { min-height: 46px; padding-inline: 16px; }
 .snot-picker [data-status]::before { content: ''; width: 16px; height: 16px; border-radius: 50%; background: var(--swatch); }
-.snot-picker [aria-pressed=true]::after { content: '✓'; margin-left: auto; }
+.snot-picker [hidden] { display: none; }
+.snot-tabs { display: flex; padding: 3px; border-radius: 12px; background: #ffffff10; margin-bottom: 12px; }
+.snot-tabs button { flex: 1; min-height: 38px; border-radius: 9px; color: #b6bbc3; font-size: 13px; font-weight: 600; }
+.snot-tabs [aria-pressed=true] { color: #fff; background: #ffffff24; }
+.snot-picker [data-event] { gap: 12px; padding: 10px 12px; border-radius: 20px; font-weight: 600; }
+.snot-picker [data-event] small { display: block; color: #b6bbc3; font-size: 13px; line-height: 18px; font-weight: 400; }
+.snot-picker [data-event] svg { width: 40px; height: 40px; flex: none; border-radius: 12px; background: #ffffff0d; }
+.snot-picker [data-event][aria-pressed=true] { background: #66a3ff1c; color: #92beff; }
+.snot-picker .demo-link[aria-pressed=true]::after { content: '✓'; margin-left: auto; }
 .snot-actions { display: flex; gap: 8px; margin-block: 12px; }
 .snot-actions button { background: #ffffff10; flex: 1; justify-content: center; }
 .snot-picker p { margin: 4px 16px 8px; font-size: 14px; color: #b6bbc3; }
@@ -1914,11 +1925,19 @@ button.dashboard-icon:hover { background: #ffffff25; }
     </div>
     <div class="demo-sidebar snot-picker">
       <h2 id="snot-title">Snot</h2>
-      <div class="demo-links">
+      <div class="snot-tabs" role="group" aria-label="Сценарии Snot">
+        <button data-stage="test">К тесту</button>
+        <button data-stage="after">После теста</button>
+        <button data-stage="base">Статусы</button>
+      </div>
+      <div class="demo-links" id="snot-events"></div>
+      <div class="demo-links" id="snot-statuses" hidden>
         <button class="demo-link" data-status="waiting" style="--swatch:#9299a2">Ожидание</button>
         <button class="demo-link" data-status="success" style="--swatch:#00d635">Успех</button>
         <button class="demo-link" data-status="negative" style="--swatch:#ff4d4d">Негатив</button>
         <button class="demo-link" data-status="action" style="--swatch:#66a3ff">Действие</button>
+      </div>
+      <div class="demo-links">
         <button class="demo-link" data-tilt>Включить гироскоп</button>
       </div>
       <p role="status" id="tilt-note"></p>
@@ -2832,9 +2851,17 @@ function paintPage(root, target, cardIndex = index) {
     case 'agenda': content.innerHTML = calendarMarkup(); break;
     case 'main': {
       const home = dashboardMarkup(false, scenario === 'empty' && emptyVariant === 'empty');
-      content.innerHTML = scenario === 'snot'
-        ? `<div class="snot-stage">${home}<iframe title="Документы на подпись" data-status="${snotStatus}" data-tilt="${tiltEnabled}" src="./snot.html"></iframe></div>`
-        : home;
+      if (scenario !== 'snot') {
+        content.innerHTML = home;
+        break;
+      }
+      content.innerHTML = `<div class="snot-stage">${home}</div>`;
+      const frame = document.createElement('iframe');
+      const example = snotCases[snotCaseId];
+      frame.title = example?.title || 'Документы на подпись';
+      Object.assign(frame.dataset, { status: snotStatus, tilt: tiltEnabled, event: snotCaseId }, example);
+      frame.src = './snot.html';
+      content.querySelector('.snot-stage').append(frame);
       break;
     }
     case 'welcome': content.innerHTML = welcomeMarkup(); break;
@@ -2949,6 +2976,39 @@ function closeDemoMenu() {
   menuToggle.setAttribute('aria-expanded', 'false');
 }
 
+// Snot 4.0, iOS. The demo plays a local transition, never a business operation.
+const snotCases = {
+  qr: {
+    stage: 'test', title: 'Статический QR-код', effect: 'assemble', label: 'Сборка кода · после входа',
+    description: 'Начните пользоваться', status: 'success',
+  },
+  terminal: {
+    stage: 'test', title: 'Торговый эквайринг', effect: 'seam', label: 'Световой шов',
+    description: 'Оформите доставку устройства', status: 'action',
+  },
+  accounting: {
+    stage: 'test', title: 'Бухгалтерия', effect: 'sign', label: 'Росчерк',
+    description: 'Бухгалтер свяжется с вами в течение 1 рабочего дня', status: 'success',
+  },
+  documents: {
+    stage: 'after', title: 'Документы на подпись', effect: 'sign', label: 'Росчерк · 2 → 1',
+    before: '2 документа', description: '1 документ', status: 'action',
+  },
+  payments: {
+    stage: 'after', title: 'Платежные требования', effect: 'seam', label: 'Световой шов',
+    description: '110 000 ₽', badge: '12', status: 'action',
+  },
+  delivery: {
+    stage: 'after', title: 'Оформите доставку', effect: 'assemble', label: 'Сборка посылки',
+    description: 'Выберите время и место', status: 'action',
+  },
+};
+const snotPreviews = {
+  sign: '<path stroke="#81e9bd" stroke-width="2.4" d="M5 25C12 24 22 5 15 7S5 37 13 27 17 26 21 22L25 26 34 15"/><path fill="#cbffeb" d="M25 5Q25 10 30 10 25 10 25 15 25 10 20 10 25 10 25 5"/>',
+  seam: '<g stroke="#ffac94"><rect opacity=".4" x="4" y="12" width="32" height="16" rx="8" transform="rotate(-35 20 20)"/><path stroke-width="2" d="M9 29Q3 22 10 17L22 9Q29 5 33 12"/></g><circle cx="22" cy="9" r="2.5" fill="#ffe2c9"/>',
+  assemble: '<g fill="#e69fda"><path d="M20 6Q21 19 34 20 21 21 20 34 19 21 6 20 19 19 20 6"/><circle cx="8" cy="12" r="1.5"/><circle cx="30" cy="29" r="1.5"/></g><path fill="#fff" d="M30 4Q30 10 36 10 30 10 30 16 30 10 24 10 30 10 30 4"/>',
+};
+let snotCaseId = 'qr';
 let snotStatus = 'waiting';
 let tiltEnabled = false;
 let tiltPending = false;
@@ -2957,14 +3017,34 @@ const onSnotHome = () => scenario === 'snot' && view === 'main';
 const tiltButton = menuSheet.querySelector('[data-tilt]');
 const tiltNote = menuSheet.querySelector('#tilt-note');
 
+function showSnotStage(stage) {
+  for (const tab of menuSheet.querySelectorAll('.snot-tabs button')) {
+    tab.setAttribute('aria-pressed', String(tab.dataset.stage === stage));
+  }
+  menuSheet.querySelector('#snot-statuses').hidden = stage !== 'base';
+  const events = menuSheet.querySelector('#snot-events');
+  events.hidden = stage === 'base';
+  events.innerHTML = Object.entries(snotCases).filter(([, item]) => item.stage === stage)
+    .map(([id, item]) => `<button class="demo-link" data-event="${id}" aria-pressed="${id === snotCaseId}">
+      <svg viewBox="0 0 40 40" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${snotPreviews[item.effect]}</svg>
+      <span>${item.title}<small>${item.label}</small></span>
+    </button>`).join('');
+  if (stage !== 'base') {
+    const hint = document.createElement('p');
+    hint.textContent = 'Тап по Snot повторяет эффект';
+    events.append(hint);
+  }
+}
+
 function openSnotPicker() {
   if (!onSnotHome() || menuSheet.open || navigationSwipe || screenPush) return;
   hideDemoControls();
   menuSheet.setAttribute('data-inbox-picker', '');
   menuSheet.setAttribute('data-snot-picker', '');
   menuSheet.setAttribute('aria-labelledby', 'snot-title');
+  showSnotStage(snotCases[snotCaseId]?.stage || 'base');
   for (const button of menuSheet.querySelectorAll('.snot-picker [data-status]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.status === snotStatus));
+    button.setAttribute('aria-pressed', String(!snotCaseId && button.dataset.status === snotStatus));
   }
   menuSheet.querySelector('[data-snot-toggle]').textContent = app.querySelector('.snot-stage iframe') ? 'Скрыть' : 'Показать';
   tiltButton.textContent = tiltEnabled ? 'Выключить гироскоп' : 'Включить гироскоп';
@@ -2990,7 +3070,7 @@ async function toggleTilt() {
         return;
       }
       if (!menuSheet.hasAttribute('data-snot-picker')) return;
-      if (snotStatus === 'waiting') snotStatus = 'action';
+      if (!snotCaseId && snotStatus === 'waiting') snotStatus = 'action';
     }
     tiltEnabled = !tiltEnabled;
     selectScenario('snot');
@@ -3136,6 +3216,7 @@ window.addEventListener('message', event => {
   if (!frame || event.origin !== location.origin || event.source !== frame.contentWindow) return;
   const stage = frame.parentElement;
   switch (event.data?.type) {
+    case 'snot-layout': stage.classList.toggle('tall', event.data.bodyHeight > 72); break;
     case 'snot-sensor': tiltMissing = !event.data.available; break;
     case 'snot-hold': openSnotPicker(); break;
     case 'snot-primed': stage.classList.add('show'); break;
@@ -3188,6 +3269,7 @@ menuSheet.addEventListener('click', event => {
   }
   const control = event.target.closest('.snot-picker button');
   if (control && onSnotHome()) {
+    if (control.dataset.stage) return showSnotStage(control.dataset.stage);
     if (control.hasAttribute('data-tilt')) return toggleTilt();
     if (control.hasAttribute('data-all-scenarios')) {
       closeDemoMenu();
@@ -3201,7 +3283,11 @@ menuSheet.addEventListener('click', event => {
       frame.contentWindow.postMessage({type:'snot-hide'}, location.origin);
       return;
     }
-    if (control.dataset.status) snotStatus = control.dataset.status;
+    if (control.dataset.event) snotCaseId = control.dataset.event;
+    if (control.dataset.status) {
+      snotCaseId = '';
+      snotStatus = control.dataset.status;
+    }
     selectScenario('snot');
     return;
   }
@@ -4006,6 +4092,8 @@ for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
 // Review links always open the sheet without changing the saved first visit.
 const reviewScenario = new URLSearchParams(location.search).get('scenario');
 if (reviewScenario === 'snot') {
+  const eventId = new URLSearchParams(location.search).get('event');
+  if (Object.hasOwn(snotCases, eventId)) snotCaseId = eventId;
   selectScenario('snot');
 } else if (reviewScenario === 'longread') {
   selectScenario('longread');

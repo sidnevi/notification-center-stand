@@ -158,6 +158,26 @@ body > svg.snot-storyboard { position: absolute; inset: 0; display: block; width
   background: var(--snot-event-icon-bg);
 }
 .snot-event-icon svg { width: 22px; height: 22px; }
+.snot-accent { position: absolute; inset: 0; width: 375px; height: 100px; pointer-events: none; }
+.snot-event-icon[data-event] svg { width: 24px; height: 24px; }
+.snot-live-card[data-status="action"] .snot-event-icon[data-event]:not([data-event="terminal"]) {
+  background: #66a3ff30;
+}
+.snot-event-icon[data-event="terminal"] svg { width: 20px; height: 20px; }
+.snot-event-icon[data-badge]::before {
+  content: attr(data-badge);
+  position: absolute;
+  right: -5px;
+  top: -4px;
+  padding-inline: 4px;
+  border: 2px solid #222831;
+  border-radius: 12px;
+  color: #fff;
+  background: #f52222;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 600;
+}
 .snot-event-icon::after {
   content: "";
   position: absolute;
@@ -185,8 +205,11 @@ body > svg.snot-storyboard { position: absolute; inset: 0; display: block; width
   --snot-event-accent: #66a3ff;
   --snot-event-icon-bg: rgba(255,255,255,.1);
 }
-.snot-live-card[data-kind="event"][data-status="action"] .snot-event-icon::after {
-  background: conic-gradient(from 196deg, #66a3ff 0 28%, transparent 28% 100%);
+.snot-event-icon[data-event="terminal"] {
+  --progress: conic-gradient(#66a3ff 0 33%, transparent 33%);
+}
+.snot-live-card[data-status="action"] .snot-event-icon:is(:not([data-event]), [data-event="terminal"])::after {
+  background: var(--progress, conic-gradient(from 196deg, #66a3ff 0 28%, transparent 28%));
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 0);
   mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 0);
 }
@@ -832,7 +855,10 @@ body > svg.snot-storyboard { position: absolute; inset: 0; display: block; width
       const elapsed = Math.min(duration, Math.max(0, now - started));
       render(frameAt(elapsed));
       if (elapsed < duration) request = requestAnimationFrame(tick);
-      else request = 0;
+      else {
+        request = 0;
+        playAccent();
+      }
     }
     request = requestAnimationFrame(tick);
   }
@@ -866,7 +892,183 @@ body > svg.snot-storyboard { position: absolute; inset: 0; display: block; width
   addEventListener('resize', fit);
   fit();
   const settings = window.frameElement?.dataset;
-  updateContent({status: settings?.status, title: liveTitle.textContent, description: liveDescription.textContent});
+  // Only the six example events get an accent. Ordinary status previews keep their star.
+  const eventIcon = liveCard.querySelector('.snot-event-icon');
+  const symbol = eventIcon.querySelector('svg');
+  const symbols = {
+    qr: '<path fill-rule="evenodd" d="M2 2h11v11H2zM5 5v5h5V5zM7 7h1v1H7zM16 2h6v8h-6V7h3V5h-3zM2 16h9v6H8v-3H5v3H2zM14 13h8v9h-8zM17 16v3h2v-3z"/>',
+    terminal: '<path opacity=".5" fill-rule="evenodd" d="M5 5h12v17H5zM7 10v6h7v-6z"/><path d="M16 5h2q2 0 2 2v13q0 2-2 2h-2zM7 2h7v5H7z"/><path opacity=".4" d="M5 0h8l1 2H7z"/>',
+    accounting: '<path opacity=".5" d="M2 3h16v6H2zM2 7h18l2 3H2z"/><path fill-rule="evenodd" d="M2 10h20v7l-6 4H6q-4 0-4-4zM7 14l4 4 6-6-2-1.6-4 4-2.2-2.2z"/>',
+    documents: '<path d="M3 16v4h4l9.4-9.4-4-4z"/><path opacity=".72" d="M14 5l3-3 2.5 2.5q1.5 1.5 0 3L18 9z"/><path opacity=".4" d="M9 20l2-2h4q2 0 2 2z"/>',
+    payments: '<path opacity=".6" d="M8 3h4q4 0 4 4v8H8z"/><path d="M4 14h16l-8 8z"/>',
+    delivery: '<path opacity=".55" d="M2 5.5 6 3.7l9.7 4.6L12 10zM9 2.3l2-.8q1-.5 2 0l9 4-3 1.4zM16 8.3 19 7v5l-3 1.5z"/><path d="M2 5.5 12 10l4-1.8v5l3-1.4V7l3-1.5v10q0 2-2 3L12 22l-8-3.5q-2-1-2-3z"/>',
+  };
+  if (settings?.event) {
+    eventIcon.dataset.event = settings.event;
+    symbol.setAttribute('fill', 'currentColor');
+    symbol.innerHTML = symbols[settings.event];
+    if (settings.badge) eventIcon.dataset.badge = settings.badge;
+  }
+  updateContent({
+    status: settings?.status, title: settings?.title || liveTitle.textContent,
+    description: settings?.description || liveDescription.textContent,
+  });
+
+  // One short animation per reveal or tap. Use card coordinates even on scaled phones.
+  const accent = document.createElement('canvas');
+  const ratio = Math.min(3, devicePixelRatio || 1);
+  accent.width = Math.round(375 * ratio);
+  accent.height = Math.round(100 * ratio);
+  accent.className = 'snot-accent';
+  accent.setAttribute('aria-hidden', 'true');
+  const ctx = accent.getContext('2d');
+  ctx.scale(ratio, ratio);
+  const ramp = (t, a, b) => smoothstep(Math.max(0, Math.min(1, (t - a) / (b - a))));
+  const ink = settings?.status === 'success' ? '#80efab' : '#89c2ff';
+  let accentFrame = 0;
+
+  function glow(x, y, radius, opacity) {
+    const light = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    light.addColorStop(0, ink);
+    light.addColorStop(1, ink + '00');
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = light;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    ctx.globalAlpha = 1;
+  }
+
+  function measurePath(d) {
+    const path = document.createElementNS(svgNS, 'path');
+    path.setAttribute('d', d);
+    const length = path.getTotalLength();
+    return { line: new Path2D(d), length, point: distance => path.getPointAtLength(distance) };
+  }
+
+  function lightSeam() {
+    // Split at the tip of the tail and meet on the opposite edge.
+    const height = liveCard.offsetHeight;
+    const edge = measurePath(surfaceOutlinePath(height) + eventTailOutlinePath(height).replace(/^M/, 'L') + 'Z');
+    const count = Math.ceil(edge.length);
+    const points = Array.from({length: count}, (_, i) => edge.point(i));
+    return t => {
+      const travel = ramp(t, .05, .93) * count / 2;
+      const intensity = ramp(t, 0, .14) * (1 - ramp(t, .78, 1));
+      ctx.save();
+      ctx.clip(edge.line);
+      for (const dir of [-1, 1]) {
+        for (let k = Math.min(90, Math.floor(travel)); k >= 0; k -= 2) {
+          const index = Math.round(2 * count - 26 + dir * (travel - k)) % count;
+          const {x, y} = points[index];
+          const strength = intensity * (1 - k / 90) ** 2;
+          if (k % 6 === 0) glow(x, y, k ? 12 : 24, strength * .48);
+          ctx.globalAlpha = strength;
+          ctx.fillStyle = k < 5 ? '#edf9ff' : ink;
+          ctx.beginPath();
+          ctx.arc(x, y, 2.2 - k / 100, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+      eventIcon.style.transform = 'scale(' + (1 + .09 * Math.sin(Math.PI * ramp(t, 0, .38))) + ')';
+    };
+  }
+
+  function flourish() {
+    const signature = measurePath('M34 47 C82 39 109 6 89 13 C71 17 51 76 83 48 S98 62 117 43 Q130 27 128 43 Q125 56 143 39 Q156 28 157 41 Q159 51 183 38 Q196 30 202 39 Q211 48 244 38 Q273 27 315 36');
+    const check = measurePath('M318 36L325 43L337 29');
+    function trace(path, progress, opacity) {
+      ctx.save();
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.shadowColor = ink;
+      ctx.shadowBlur = 7 * ratio;
+      ctx.globalAlpha = opacity;
+      ctx.setLineDash([progress * path.length, path.length + 1]);
+      ctx.stroke(path.line);
+      ctx.restore();
+    }
+    return t => {
+      const writing = ramp(t, .12, .53);
+      const reveal = ramp(t, .51, .72);
+      const fade = ramp(t, 0, .13);
+      const restore = ramp(t, .8, .97);
+      liveCopy.style.opacity = 1 - fade + reveal;
+      liveCopy.style.transform = 'translateY(' + (t < .5 ? -4 * fade : 6 * (1 - reveal)) + 'px)';
+      symbol.style.opacity = 1 - fade + restore;
+      if (settings.before) setDescription(t < .5 ? settings.before : settings.description);
+      trace(signature, writing, fade * (1 - ramp(t, .45, .6)));
+      const tip = signature.point(writing * signature.length);
+      glow(tip.x, tip.y, 26, .5 * fade * (1 - reveal));
+      trace(check, ramp(t, .51, .69), reveal * (1 - restore));
+      glow(327, 36, 24, .32 * Math.sin(Math.PI * ramp(t, .52, .94)));
+    };
+  }
+
+  function assemble() {
+    // Sample the final product glyph itself. No random layout or separate particle artwork.
+    const paths = [...symbol.querySelectorAll('path')].map(node => new Path2D(node.getAttribute('d')));
+    const particles = [];
+    const sample = document.createElement('canvas').getContext('2d');
+    for (let y = 1; y < 24; y += 2) {
+      for (let x = 1; x < 24; x += 2) {
+        if (!paths.some(path => sample.isPointInPath(path, x, y, 'evenodd'))) continue;
+        const i = particles.length;
+        const angle = i * 2.4;
+        particles.push({
+          x: x + 315, y: y + 24, angle,
+          dx: Math.cos(angle) * 23 - 28 * (i % 5) / 4,
+          dy: Math.sin(angle) * 23, delay: (i * 13 % 29) / 110,
+        });
+      }
+    }
+    return t => {
+      const settle = ramp(t, .66, .91);
+      symbol.style.opacity = settle;
+      glow(327, 36, 34, .34 * Math.sin(Math.PI * ramp(t, .3, 1)));
+      for (const {x, y, angle, dx, dy, delay} of particles) {
+        const p = ramp(t - delay, 0, .54);
+        const sweep = Math.sin(p * Math.PI);
+        const size = 1.35 + .9 * p;
+        ctx.globalAlpha = ramp(t - delay, 0, .14) * (1 - settle);
+        ctx.fillStyle = angle % 5 < 1 ? '#f5ffff' : ink;
+        ctx.fillRect(x + dx * (1 - p) - 12 * sweep - size / 2,
+          y + dy * (1 - p) + Math.cos(angle) * 9 * sweep - size / 2, size, size);
+      }
+      ctx.globalAlpha = 1;
+    };
+  }
+
+  const liveCopy = liveCard.querySelector('.snot-live-copy');
+  function setDescription(text) {
+    if (liveDescription.textContent === text) return;
+    liveDescription.textContent = text;
+    liveDescription.title = text;
+  }
+  function finishAccent() {
+    if (!settings?.effect) return;
+    cancelAnimationFrame(accentFrame);
+    accent.remove();
+    liveCopy.style.opacity = liveCopy.style.transform = symbol.style.opacity = eventIcon.style.transform = '';
+    setDescription(settings.description);
+  }
+  function playAccent() {
+    if (!settings?.effect || reducedMotion.matches || document.hidden) return;
+    finishAccent();
+    liveCard.append(accent);
+    const sign = settings.effect === 'sign';
+    const draw = {sign: flourish, assemble, seam: lightSeam}[settings.effect]();
+    const start = performance.now() + (settings.before ? 650 : 100);
+    const durationMs = sign ? 1700 : 1350;
+    function animate(now) {
+      const progress = Math.max(0, (now - start) / durationMs);
+      if (progress >= 1 || reducedMotion.matches) return finishAccent();
+      ctx.clearRect(0, 0, 375, 100);
+      draw(progress);
+      accentFrame = requestAnimationFrame(animate);
+    }
+    animate(performance.now());
+  }
   if (liveCard.dataset.status === 'action') {
     document.getElementById('snot-event-gradient-fill').setAttribute('fill-opacity', '.52');
   }
@@ -965,7 +1167,10 @@ body > svg.snot-storyboard { position: absolute; inset: 0; display: block; width
     if (!gesture || event.pointerId !== gesture.pointerId) return;
     const dx = event.clientX - gesture.startX;
     const dy = event.clientY - gesture.startY;
-    if (Math.hypot(dx, dy) > 10) clearTimeout(holdTimer);
+    if (Math.hypot(dx, dy) > 10) {
+      gesture.moved = true;
+      clearTimeout(holdTimer);
+    }
     if (!liveCard.classList.contains('is-dragging') && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 10) {
       endGesture(event, false);
       return;
@@ -986,13 +1191,15 @@ body > svg.snot-storyboard { position: absolute; inset: 0; display: block; width
     const now = performance.now();
     const dx = event.clientX - gesture.startX;
     const velocity = (event.clientX - gesture.lastX) / Math.max(1, now - gesture.lastTime);
-    const shouldDismiss = allowDismiss && (Math.abs(dx) >= SWIPE_THRESHOLD || Math.abs(velocity) >= SWIPE_VELOCITY);
+    const tapped = allowDismiss && !gesture.moved && Math.hypot(dx, event.clientY - gesture.startY) <= 10;
+    const shouldDismiss = allowDismiss && !tapped && (Math.abs(dx) >= SWIPE_THRESHOLD || Math.abs(velocity) >= SWIPE_VELOCITY);
     if (liveCard.hasPointerCapture?.(event.pointerId)) liveCard.releasePointerCapture(event.pointerId);
     gesture = null;
     liveCard.classList.remove('is-pressed', 'is-dragging');
     current.classList.remove('is-dragging');
     if (!shouldDismiss) {
       setGestureSurface(0, 1, 1);
+      if (tapped) playAccent();
       return;
     }
     const direction = dx < 0 ? 'left' : 'right';
@@ -1012,6 +1219,7 @@ body > svg.snot-storyboard { position: absolute; inset: 0; display: block; width
   liveCard.addEventListener('pointercancel', event => endGesture(event, false));
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      finishAccent();
       clearTimeout(holdTimer);
       gesture = null;
       stop();
