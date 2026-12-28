@@ -893,8 +893,8 @@ button.dashboard-icon:hover { background: #ffffff25; }
 }
 .longread-sheet {
   position: absolute;
-  inset: auto 8px max(8px, env(safe-area-inset-bottom));
-  max-height: calc(100% - max(16px, env(safe-area-inset-bottom) + 8px));
+  inset: auto 8px 8px;
+  max-height: calc(100% - 16px);
   display: flex;
   flex-direction: column;
   background: #1c1c1e;
@@ -1058,7 +1058,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
 .longread-sheet .bottom-actions {
   position: relative;
   flex: none;
-  padding: 8px 16px 14px;
+  padding: 8px 16px max(16px, env(safe-area-inset-bottom, 0px));
 }
 .longread-sheet .bottom-actions::before {
   content: "";
@@ -1067,10 +1067,9 @@ button.dashboard-icon:hover { background: #ffffff25; }
   background: linear-gradient(transparent, #1c1c1e);
   pointer-events: none;
 }
-.longread-sheet .restart-link { min-height: 44px; padding-block: 10px; }
 @media (max-height: 520px) and (pointer: coarse) {
   .longread-sheet header { padding-block: 18px 10px; }
-  .longread-sheet .bottom-actions { padding-block-start: 6px; gap: 0; }
+  .longread-sheet .bottom-actions { padding-block-start: 6px; }
 }
 
 .completion-confetti {
@@ -1286,6 +1285,12 @@ button.dashboard-icon:hover { background: #ffffff25; }
   }
   .status, .home { padding: 0; }
   .status :is(.status-time, .status-levels), .home img, .home::after { display: none; }
+  /* Let the list scroll behind the system indicator. Only the last item needs clearance. */
+  .app:is([data-view="inbox"], [data-view="operations"]) > .home { display: none; }
+  .screen > .inbox:not(.transactions) { padding-bottom: calc(15px + var(--home-bar-height)); }
+  .screen > .operations-page { padding-bottom: calc(28px + var(--home-bar-height)); }
+  .longread { inset-block-end: 0; }
+  .dashboard-tabs { bottom: max(30px, var(--home-bar-height)); }
   .demo-menu-toggle, .reset-first-visit {
     top: calc(env(safe-area-inset-top) + 6px);
     z-index: 1;
@@ -2558,7 +2563,6 @@ function openLongread() {
       </div>
       <div class="bottom-actions">
         <button type="button" class="primary" data-action="digest-operations">Посмотреть операции</button>
-        <button type="button" class="restart-link" data-action="close-read">К уведомлениям</button>
       </div>
     </section>
   </div>`);
@@ -3838,7 +3842,6 @@ screen.addEventListener('click', event => {
   switch (action) {
     case 'notifications': openNotifications(); break;
     case 'read': openLongread(); break;
-    case 'close-read': dismissSheet(screen.querySelector('.longread-sheet')); break;
     case 'digest-operations':
       closeLongread();
       openOperations();
