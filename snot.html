@@ -1069,9 +1069,6 @@ body > svg.snot-storyboard { position: absolute; inset: 0; display: block; width
     }
     animate(performance.now());
   }
-  if (liveCard.dataset.status === 'action') {
-    document.getElementById('snot-event-gradient-fill').setAttribute('fill-opacity', '.52');
-  }
   requestAnimationFrame(play);
 
   function dismiss() {
@@ -1081,13 +1078,31 @@ body > svg.snot-storyboard { position: absolute; inset: 0; display: block; width
     setTimeout(() => parent.postMessage({type: 'snot-dismissed'}, location.origin), reducedMotion.matches ? 0 : 220);
   }
   addEventListener('message', event => {
-    if (event.source === parent && event.origin === location.origin && event.data?.type === 'snot-hide') dismiss();
+    if (event.source !== parent || event.origin !== location.origin) return;
+    if (event.data?.type === 'snot-hide') dismiss();
+    if (event.data?.type === 'snot-tilt') syncTilt();
   });
 
+  // Change the light in place without replaying the notification or its accent.
+  const gradient = document.getElementById('snot-event-gradient');
+  const fill = document.getElementById('snot-event-gradient-fill');
+  const restTransform = gradient.getAttribute('gradientTransform');
+  const restOpacity = fill.getAttribute('fill-opacity');
+  let stopTilt;
+  function syncTilt() {
+    stopTilt?.();
+    stopTilt = null;
+    if (liveCard.dataset.status === 'waiting' && settings?.status === 'action') {
+      updateContent({status: 'action', title: liveTitle.textContent, description: liveDescription.textContent});
+    }
+    gradient.setAttribute('gradientTransform', restTransform);
+    fill.setAttribute('fill-opacity', liveCard.dataset.status === 'action' ? '.52' : restOpacity);
+    if (settings?.tilt === 'true' && liveCard.dataset.status !== 'waiting') stopTilt = startTilt();
+  }
+  syncTilt();
+
   // Use the phone's initial pose as neutral. Smooth the light, never the text or hit area.
-  if (settings?.tilt === 'true' && liveCard.dataset.status !== 'waiting') {
-    const gradient = document.getElementById('snot-event-gradient');
-    const fill = document.getElementById('snot-event-gradient-fill');
+  function startTilt() {
     fill.setAttribute('fill-opacity', liveCard.dataset.status === 'action' ? '.52' : '.28');
     // Keep the light on the horizontal centreline. Two low-pass filters ease both starts and stops.
     const center = 187.5;
@@ -1133,8 +1148,15 @@ body > svg.snot-storyboard { position: absolute; inset: 0; display: block; width
       target = center + Math.sign(offset) * 170 * travel * travel * (3 - 2 * travel);
       if (!raf && Math.abs(target - x) > .3) raf = requestAnimationFrame(flow);
     }
+    const resetPose = () => { pose = null; };
     addEventListener('deviceorientation', orient);
-    document.addEventListener('visibilitychange', () => { pose = null; });
+    document.addEventListener('visibilitychange', resetPose);
+    return () => {
+      clearTimeout(timeout);
+      cancelAnimationFrame(raf);
+      removeEventListener('deviceorientation', orient);
+      document.removeEventListener('visibilitychange', resetPose);
+    };
   }
 
   const SWIPE_THRESHOLD = 64;
