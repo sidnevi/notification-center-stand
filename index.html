@@ -852,7 +852,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
 .read-filled {
   min-height: 36px;
   padding: 8px 14px;
-  border-radius: 12px;
+  border-radius: 999px;
   background: #38383a;
   color: var(--text);
   font-weight: 500;
@@ -893,58 +893,172 @@ button.dashboard-icon:hover { background: #ffffff25; }
 }
 .longread-sheet {
   position: absolute;
-  inset: 12px 0 0;
+  inset: auto 8px max(8px, env(safe-area-inset-bottom));
+  max-height: calc(100% - max(16px, env(safe-area-inset-bottom) + 8px));
   display: flex;
   flex-direction: column;
   background: #1c1c1e;
-  border-radius: 38px 38px 0 0;
+  border-radius: 36px;
   overflow: hidden;
   animation: sheet-push 300ms cubic-bezier(.22,.74,.27,1) both;
 }
 .longread-sheet header {
   position: relative;
-  display: grid;
-  align-items: center;
-  padding: 16px 64px;
-  min-height: 76px;
-  text-align: center;
+  flex: none;
+  padding: 28px 20px 20px;
 }
-.longread-sheet header .sheet-close { position: absolute; }
-.longread-sheet h2 { margin: 0; font-size: 19px; line-height: 22px; letter-spacing: -.35px; }
+.longread-sheet header::before {
+  content: "";
+  position: absolute;
+  inset: 9px 0 auto;
+  margin: auto;
+  width: 34px;
+  height: 4px;
+  border-radius: 4px;
+  background: #65656a;
+}
+.longread-sheet h2 { margin: 0; font-size: 22px; line-height: 26px; letter-spacing: -.45px; }
 .longread-body {
-  flex: 1;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  padding: 8px 20px 24px;
+  padding: 0 20px 20px;
   scrollbar-width: thin;
-  font-size: 17px;
-  line-height: 23px;
-  letter-spacing: -.35px;
+  font-size: 15px;
+  line-height: 21px;
+  letter-spacing: -.22px;
 }
-.longread-body p { margin: 12px 0 0; }
-.longread-body .balance-change {
-  margin: 0;
-  font-size: 30px;
-  line-height: 36px;
-  letter-spacing: .1px;
-  font-weight: 750;
-  text-wrap: balance;
+.digest-chart {
+  --received: #5287ff;
+  --spent: #ffa557;
+  --plot-height: 132px;
+  font-variant-numeric: tabular-nums;
 }
-.longread-body h3 {
+.digest-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.digest-heading h3 { margin: 0; color: var(--secondary); font-size: 14px; line-height: 18px; font-weight: 400; }
+.digest-net { display: block; margin-top: 3px; font-size: 30px; font-weight: 650; line-height: 36px; letter-spacing: -.8px; }
+.digest-period {
+  position: relative;
   display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  margin: 28px 0 0;
-  font-size: 20px;
-  line-height: 24px;
+  padding: 3px;
+  border-radius: 30px;
+  background: #ffffff10;
 }
-.longread-body .income { color: #7ed7a7; }
+.digest-period::before {
+  content: "";
+  position: absolute;
+  inset: 3px 50% 3px 3px;
+  border-radius: inherit;
+  background: #ffffff22;
+  transition: transform 280ms cubic-bezier(.2,.8,.2,1);
+}
+.digest-period:has([data-period="week"][aria-pressed="true"])::before { transform: translateX(100%); }
+.digest-period button {
+  position: relative;
+  min-width: 62px;
+  min-height: 32px;
+  border-radius: inherit;
+  font-size: 14px;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--secondary);
+  transition: color 180ms;
+}
+.digest-period button[aria-pressed="true"] { color: var(--text); font-weight: 500; }
+.digest-plot {
+  position: relative;
+  display: flex;
+  margin: 42px -4px 18px;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.digest-day {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  color: var(--secondary);
+  font-size: 13px;
+  line-height: 18px;
+  transition: flex-grow 380ms cubic-bezier(.25,.8,.25,1), opacity 180ms;
+}
+.digest-day[inert] { flex-grow: 0; opacity: 0; }
+.digest-day[aria-pressed="true"] { color: var(--text); }
+.digest-plot:has([aria-pressed="true"]) .digest-day[aria-pressed="false"]:not([inert]) { opacity: .42; }
+.digest-stack {
+  display: flex;
+  flex-direction: column-reverse;
+  width: min(80%, 64px);
+  height: var(--plot-height);
+  margin: 0 auto 7px;
+  gap: 3px;
+  transform-origin: bottom;
+  animation: digest-rise 440ms calc(100ms + var(--index) * 38ms) cubic-bezier(.25,.85,.25,1) backwards;
+}
+.digest-stack::before, .digest-stack::after {
+  content: "";
+  height: calc((var(--plot-height) - 3px) * var(--in));
+  border-radius: 5px;
+  background: var(--received);
+  transition: height 400ms cubic-bezier(.25,.8,.25,1);
+}
+.digest-stack::after { height: calc((var(--plot-height) - 3px) * var(--out)); background: var(--spent); }
+@keyframes digest-rise { from { opacity: 0; transform: scaleY(0); } }
+.digest-tip {
+  pointer-events: none;
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  white-space: nowrap;
+  bottom: calc(35px + (var(--plot-height) - 3px) * var(--top));
+  width: 212px;
+  left: clamp(4px, calc(var(--x) - 106px), 100% - 216px);
+  padding: 6px 0;
+  background: #343438;
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1px #ffffff12, 0 4px 16px #0004;
+  text-align: center;
+  font-size: 13px;
+  line-height: 18px;
+  animation: digest-pop 160ms ease-out;
+  transition: left 120ms ease-out, bottom 120ms ease-out;
+}
+.digest-tip strong { font-weight: 500; color: #d3d5d9; }
+@keyframes digest-pop { from { opacity: 0; transform: translateY(4px); } }
+.digest-legend { display: grid; gap: 9px; margin: 0; }
+.digest-legend div { display: flex; justify-content: space-between; align-items: center; }
+.digest-legend dt { color: #d3d5d9; }
+.digest-legend dd { margin: 0; font-size: 16px; font-weight: 550; }
+.digest-in::before, .digest-out::before {
+  content: "";
+  display: inline-block;
+  vertical-align: 1px;
+  margin-right: 8px;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--received);
+}
+.digest-out::before { background: var(--spent); }
+.digest-tip span::before { margin-right: 4px; width: 7px; height: 7px; }
+.digest-copy { margin: 18px 0 0; padding-top: 16px; border-top: 1px solid #ffffff17; color: #c3c4ca; text-wrap: pretty; }
+@media (max-width: 365px) {
+  .digest-period button { min-width: 52px; font-size: 13px; }
+  .digest-net { font-size: 24px; line-height: 30px; }
+  .digest-heading h3 { font-size: 13px; }
+}
+@media (max-height: 740px) and (pointer: coarse) {
+  .digest-chart { --plot-height: 106px; }
+  .digest-plot { margin-block-end: 12px; }
+  .digest-copy { margin-top: 12px; padding-top: 12px; }
+}
 .longread-sheet .bottom-actions {
   position: relative;
   flex: none;
-  padding: 12px 16px calc(var(--home-bar-height) + 10px);
+  padding: 8px 16px 14px;
 }
 .longread-sheet .bottom-actions::before {
   content: "";
@@ -955,9 +1069,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
 }
 .longread-sheet .restart-link { min-height: 44px; padding-block: 10px; }
 @media (max-height: 520px) and (pointer: coarse) {
-  .longread-sheet { inset-block-start: 0; }
-  .longread-sheet header { min-height: 56px; padding-block: 6px; }
-  .longread-sheet header .sheet-close { top: 6px; }
+  .longread-sheet header { padding-block: 18px 10px; }
   .longread-sheet .bottom-actions { padding-block-start: 6px; gap: 0; }
 }
 
@@ -2082,9 +2194,51 @@ const operationCategories = {
 };
 const operationCurrency = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 });
 
+// Only the longread has a full week of demo payments. Keep the two shared days intact.
+const digestWeek = [
+  ...operationGroups.slice(0, 2),
+  { rows: [
+    { title: 'Оплата заказа', category: 'Поступления', amount: 11600 },
+    { title: 'Закупка материалов', category: 'Покупки', amount: -12800 },
+  ] },
+  { rows: [
+    { title: 'Оплата партии товара', category: 'Поступления', amount: 29800 },
+    { title: 'Доставка заказов', category: 'Услуги', amount: -7600 },
+  ] },
+  { rows: [
+    { title: 'Аванс по договору', category: 'Поступления', amount: 8200 },
+    { title: 'Упаковка', category: 'Покупки', amount: -5100 },
+  ] },
+  { rows: [
+    { title: 'Оплата по счёту', category: 'Поступления', amount: 21300 },
+    { title: 'Аренда склада', category: 'Услуги', amount: -9500 },
+  ] },
+  { rows: [
+    { title: 'Оплата заказа', category: 'Поступления', amount: 12300 },
+    { title: 'Расходные материалы', category: 'Покупки', amount: -5800 },
+  ] },
+].map((group, offset) => {
+  const date = new Date();
+  date.setDate(date.getDate() - offset);
+  const label = date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  const shortDate = date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace(/\.$/, '');
+  const weekday = date.toLocaleDateString('ru-RU', { weekday: 'short' });
+  return { id: `day-${offset}`, title: label, ...group, label, shortDate, weekday };
+});
+
+const digestPeriods = { recent: '2 дня', week: '7 дней' };
+let digestPeriod = 'week';
+
+function availableOperations() {
+  return scenario === 'longread' ? [...digestWeek, ...operationGroups.slice(2)] : operationGroups;
+}
+
 function operationsFor(period, category = 'all') {
-  return operationGroups
-    .filter(group => period === 'recent' ? ['today', 'yesterday'].includes(group.id) : period === 'all' || group.id === period)
+  let groups = availableOperations();
+  if (period === 'week') groups = digestWeek;
+  else if (period === 'recent') groups = digestWeek.slice(0, 2);
+  else if (period !== 'all') groups = groups.filter(group => group.id === period);
+  return groups
     .map(group => ({ ...group, rows: group.rows.filter(row => category === 'all' || row.category === category) }))
     .filter(group => group.rows.length);
 }
@@ -2114,21 +2268,22 @@ function operationResults(period, category) {
 }
 
 function operationsMarkup() {
-  const recent = scenario === 'longread';
+  const period = scenario === 'longread' ? digestPeriod : 'all';
   return `<section class="operations-page" aria-labelledby="operations-title">
     <h2 class="screen-title" id="operations-title" tabindex="-1">Операции</h2>
     <div class="operations-filters">
       <div class="operations-filter-wrap"><select class="operations-filter" name="period" aria-label="Период">
         <option value="all">Все даты</option>
-        ${recent ? '<option value="recent" selected>За два дня</option>' : ''}
-        ${operationGroups.map(group => `<option value="${group.id}">${group.title}</option>`).join('')}
+        ${scenario === 'longread' ? Object.entries(digestPeriods).map(([id, label]) =>
+          `<option value="${id}" ${period === id ? 'selected' : ''}>За ${label}</option>`).join('') : ''}
+        ${availableOperations().map(group => `<option value="${group.id}">${group.title}</option>`).join('')}
       </select></div>
       <div class="operations-filter-wrap"><select class="operations-filter" name="category" aria-label="Категория">
         <option value="all">Все категории</option>
         ${Object.keys(operationCategories).map(category => `<option>${category}</option>`).join('')}
       </select></div>
     </div>
-    <div class="operations-results" aria-live="polite">${operationResults(recent ? 'recent' : 'all', 'all')}</div>
+    <div class="operations-results" aria-live="polite">${operationResults(period, 'all')}</div>
   </section>`;
 }
 
@@ -2255,34 +2410,137 @@ function inboxSection(title, entries) {
   </section>`;
 }
 
-const digestTitle = 'Итоги за два дня';
-const digestLead = 'Клиенты оплатили два счёта. Больше половины расходов пришлось на кафе, остальное — на канцтовары и доставку.';
+const digestTitle = 'Итоги по счёту';
+const digestLead = `За неделю клиенты перевели ${operationCurrency.format(operationTotals(digestWeek).received)}. Посмотрите, сколько осталось после расходов и как менялся оборот по дням.`;
+
+function renderDigest(chart) {
+  const groups = operationsFor(digestPeriod);
+  const { received, spent } = operationTotals(groups);
+  const change = received - spent;
+  const money = operationCurrency.format;
+  const days = groups.map(group => operationTotals([group]));
+  // The stack is daily turnover. Both segments use the same scale.
+  const peak = Math.max(1, ...days.map(day => day.received + day.spent));
+  for (const button of chart.querySelectorAll('[data-period]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.period === digestPeriod));
+  }
+  chart.querySelector('.digest-net').textContent = (change > 0 ? '+' : '') + money(change);
+  chart.querySelector('.digest-in + dd').textContent = money(received);
+  chart.querySelector('.digest-out + dd').textContent = money(spent);
+  chart.querySelector('.digest-tip').hidden = true;
+  chart.querySelectorAll('.digest-day').forEach((button, index) => {
+    const offset = digestWeek.length - index - 1;
+    const day = days[offset];
+    button.inert = !day;
+    button.setAttribute('aria-pressed', 'false');
+    if (!day) return;
+    const group = groups[offset];
+    button.style.setProperty('--in', day.received / peak);
+    button.style.setProperty('--out', day.spent / peak);
+    button.setAttribute('aria-label', `${group.label}. Поступления ${money(day.received)}. Списания ${money(day.spent)}`);
+    button.querySelector('.digest-label').textContent = digestPeriod === 'week'
+      ? group.weekday[0].toUpperCase() + group.weekday.slice(1) : group.title;
+  });
+  const ratio = Number((received / spent).toFixed(1));
+  const times = new Intl.PluralRules('ru-RU').select(ratio);
+  const comparison = `${ratio.toLocaleString('ru-RU')} ${['few', 'other'].includes(times) ? 'раза' : 'раз'}`;
+  const [category, cost] = Object.keys(operationCategories)
+    .map(name => [name, operationTotals(operationsFor(digestPeriod, name)).spent])
+    .sort((a, b) => b[1] - a[1])[0];
+  chart.querySelector('.digest-copy').textContent =
+    `Поступления превысили списания в ${comparison}. На ${category.toLowerCase()} пришлось ${Math.round(100 * cost / spent)}% расходов.`;
+}
+
+function bindDigest(chart) {
+  const plot = chart.querySelector('.digest-plot');
+  const tip = plot.querySelector('.digest-tip');
+  const buttons = [...plot.querySelectorAll('.digest-day')];
+  let scrubbing = false;
+  function highlight(button) {
+    for (const item of buttons) item.setAttribute('aria-pressed', String(item === button));
+    tip.hidden = !button;
+    if (!button) return;
+    const group = digestWeek[buttons.length - 1 - buttons.indexOf(button)];
+    const { received, spent } = operationTotals([group]);
+    tip.querySelector('strong').textContent = group.shortDate;
+    tip.querySelector('.digest-in').textContent = operationCurrency.format(received);
+    tip.querySelector('.digest-out').textContent = operationCurrency.format(spent);
+    tip.style.setProperty('--x', `${100 * (button.offsetLeft + button.offsetWidth / 2) / plot.offsetWidth}%`);
+    tip.style.setProperty('--top', Number(button.style.getPropertyValue('--in')) + Number(button.style.getPropertyValue('--out')));
+  }
+  chart.addEventListener('click', event => {
+    const period = event.target.closest('[data-period]');
+    if (period && period.dataset.period !== digestPeriod) {
+      digestPeriod = period.dataset.period;
+      renderDigest(chart);
+      return;
+    }
+    const button = event.target.closest('.digest-day');
+    if (button && scrubbing && event.detail) return;
+    const toggle = event.pointerType !== 'mouse' && button?.getAttribute('aria-pressed') === 'true';
+    highlight(toggle ? null : button);
+  });
+  plot.addEventListener('pointerdown', () => {
+    scrubbing = false;
+  });
+  plot.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'mouse' && !event.buttons) return;
+    const bounds = plot.getBoundingClientRect();
+    const visible = buttons.filter(button => !button.inert);
+    const index = Math.floor((event.clientX - bounds.left) * visible.length / bounds.width);
+    const button = visible[index];
+    if (button && button.getAttribute('aria-pressed') !== 'true') {
+      if (event.buttons) scrubbing = true;
+      highlight(button);
+    }
+  });
+  plot.addEventListener('pointercancel', () => highlight(null));
+  plot.addEventListener('pointerleave', event => {
+    if (event.pointerType === 'mouse') highlight(null);
+  });
+  plot.addEventListener('focusout', () => highlight(null));
+  plot.addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    const next = event.key === 'ArrowLeft' ? event.target.previousElementSibling : event.target.nextElementSibling;
+    if (next?.matches('.digest-day:not([inert])')) {
+      next.focus({ preventScroll: true });
+      highlight(next);
+    }
+  });
+}
 
 function openLongread() {
   if (screen.querySelector('.longread') || navigationSwipe || screenPush) return;
-  const { spent, received } = operationTotals(operationsFor('recent'));
-  const today = operationTotals(operationsFor('today'));
-  const yesterday = operationTotals(operationsFor('yesterday'));
-  const money = operationCurrency.format;
-  const cost = (category, period = 'recent') => money(operationTotals(operationsFor(period, category)).spent);
   screen.insertAdjacentHTML('beforeend', `<div class="longread">
     <section class="longread-sheet" role="dialog" aria-modal="true" aria-labelledby="digest-title">
       <header>
-        <button type="button" class="nav-back sheet-close" data-action="close-read" aria-label="Закрыть">
-          <img class="back-icon" src="assets/intro-close.svg" alt="">
-        </button>
         <h2 tabindex="-1" id="digest-title">${digestTitle}</h2>
       </header>
-      <div class="longread-body" tabindex="0" role="region" aria-label="Сводка по счёту">
-        <p class="balance-change">Баланс вырос на ${money(received - spent)}</p>
-        <p>${digestLead}</p>
-        <h3>Поступления <span class="income">+${money(received)}</span></h3>
-        <p>Вчера клиент оплатил счёт на ${money(yesterday.received)}. Сегодня вы получили ещё ${money(today.received)} за поставку оборудования.</p>
-        <h3>Расходы <span>−${money(spent)}</span></h3>
-        <p>В кафе вы потратили ${cost('Кафе')}. Из них ${cost('Кафе', 'yesterday')} ушло на обед с командой, ещё ${cost('Кафе', 'today')} — на заказ в кофейне «Утро».</p>
-        <p>Бумага и канцтовары обошлись в ${cost('Покупки')}, доставка — в ${cost('Услуги')}.</p>
-        <h3>Как менялись расходы</h3>
-        <p>Вчера вы потратили ${money(yesterday.spent)}, сегодня — ${money(today.spent)}. Чтобы сравнить покупки, откройте операции и выберите категорию.</p>
+      <div class="longread-body digest-chart" role="region" aria-label="Сводка по счёту">
+        <div class="digest-heading">
+          <div aria-live="polite" aria-atomic="true">
+            <h3>Изменение баланса</h3>
+            <strong class="digest-net"></strong>
+          </div>
+          <div class="digest-period" role="group" aria-label="Период">
+            ${Object.entries(digestPeriods).map(([id, label]) =>
+              `<button type="button" data-period="${id}">${label}</button>`).join('')}
+          </div>
+        </div>
+        <div class="digest-plot" role="group" aria-label="Поступления и списания по дням">
+          ${digestWeek.map((_, index) => `<button type="button" class="digest-day" style="--index:${index}">
+            <span class="digest-stack"></span><span class="digest-label"></span>
+          </button>`).join('')}
+          <div class="digest-tip" hidden aria-hidden="true">
+            <strong></strong><span class="digest-in"></span><span class="digest-out"></span>
+          </div>
+        </div>
+        <dl class="digest-legend">
+          <div><dt class="digest-in">Поступления</dt><dd></dd></div>
+          <div><dt class="digest-out">Списания</dt><dd></dd></div>
+        </dl>
+        <p class="digest-copy"></p>
       </div>
       <div class="bottom-actions">
         <button type="button" class="primary" data-action="digest-operations">Посмотреть операции</button>
@@ -2290,6 +2548,9 @@ function openLongread() {
       </div>
     </section>
   </div>`);
+  const chart = screen.querySelector('.digest-chart');
+  renderDigest(chart);
+  bindDigest(chart);
   nav.inert = true;
   screen.querySelector('.inbox').inert = true;
   screen.querySelector('#digest-title').focus({ preventScroll: true });
@@ -2797,7 +3058,7 @@ document.addEventListener('pointerdown', event => {
   const homeTouch = document.documentElement.hasAttribute('data-home-screen') && event.pointerType === 'touch';
   if (!picker && !homeTouch && !onSnotHome()) return;
   hideDemoControls();
-  if (event.target.closest('input, select, .completion-toast') || navigationSwipe || screenPush) return;
+  if (event.target.closest('input, select, .completion-toast, .digest-plot') || navigationSwipe || screenPush) return;
   demoPress = event;
   demoPressTimer = window.setTimeout(() => {
     demoPress = null;
@@ -3613,15 +3874,15 @@ screen.addEventListener('keydown', event => {
     return;
   }
   if (event.key !== 'Tab') return;
-  const close = sheet.querySelector('.sheet-close');
+  const first = sheet.querySelector('button:not([disabled])');
   const last = sheet.querySelector('.bottom-actions button:last-child');
-  const atStart = document.activeElement === close || document.activeElement === sheet.querySelector('h2');
+  const atStart = document.activeElement === first || document.activeElement === sheet.querySelector('h2');
   if (event.shiftKey && atStart) {
     event.preventDefault();
     last.focus();
   } else if (!event.shiftKey && document.activeElement === last) {
     event.preventDefault();
-    close.focus();
+    first.focus();
   }
 });
 
@@ -3731,6 +3992,7 @@ if (reviewScenario === 'snot') {
   selectScenario('snot');
 } else if (reviewScenario === 'longread') {
   selectScenario('longread');
+  if (new URLSearchParams(location.search).get('sheet') === 'chart') openLongread();
 } else if (introVariant === 'classic' || introVariant === 'preview') {
   view = 'welcome';
   render('#welcome-title');
