@@ -929,7 +929,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
   overflow: hidden;
 }
 .read-more { margin-top: 12px; }
-.read-more, .read-sample { display: inline-flex; align-items: center; padding: 0; font-size: 15px; line-height: 20px; color: #66a3ff; }
+.read-more, .read-sample, .basket-details a { display: inline-flex; align-items: center; padding: 0; font-size: 15px; line-height: 20px; color: #66a3ff; }
 .read-filled {
   min-height: 36px;
   padding: 8px 14px;
@@ -990,7 +990,7 @@ button.dashboard-icon:hover { background: #ffffff25; }
   overflow: hidden;
   animation: sheet-push 300ms cubic-bezier(.22,.74,.27,1) both;
 }
-.longread-sheet[data-step="1"] { --step: 1; }
+.longread-sheet[data-step="1"], .longread-sheet.basket-details { --step: 1; }
 .longread-sheet[data-step="2"] { --step: 2; height: 100%; }
 .longread-sheet[data-step]:not([data-step="2"]) .longread-body { touch-action: none; }
 .longread-sheet:not([data-step="2"]) .digest-story,
@@ -1879,63 +1879,97 @@ button.dashboard-icon:hover { background: #ffffff25; }
 /* The recommendation follows the actual height of the important notifications. */
 .basket {
   position: relative;
-  margin-top: 28px;
+  margin-top: 20px;
   text-align: center;
   text-wrap: balance;
   --gather: 0;
+  --wave-height: 120px;
 }
+/* Center the 24px close control on the same axis as the notification avatars. */
 .basket-hide {
   position: absolute;
   z-index: 1;
-  inset: 0 0 auto auto;
+  top: calc(-4px + 10px * var(--gather));
+  right: 14px;
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
+  padding: 0;
   border-radius: 50%;
 }
-.basket-hide img { width: 24px; height: 24px; padding: 4px; background: #ffffff26; border-radius: 50%; }
-.basket-wave { display: block; width: 100%; padding: 0; border-radius: 24px; }
-.basket-wave canvas {
+.basket-hide::before {
+  content: "";
+  grid-area: 1 / 1;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #333;
+}
+.basket-hide img {
+  grid-area: 1 / 1;
+  width: 16px;
+  height: 16px;
+  /* Tint the black TUI icon #9299a2, including in file: previews without SVG masks. */
+  filter: invert(56.5%) sepia(26%) hue-rotate(174deg);
+}
+.basket-hide:active::before { background-color: #48484a; }
+.basket-wave {
+  position: relative;
   display: block;
   width: 100%;
-  height: 126px;
+  height: calc(var(--wave-height) * (1 - var(--gather)) + 56px * var(--gather));
+  overflow: clip;
+  padding: 0;
+  border-radius: 24px;
+  touch-action: pan-y pinch-zoom;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.basket-wave canvas {
+  position: absolute;
+  left: 0;
+  top: calc((28px - var(--wave-height) * .39) * var(--gather));
+  display: block;
+  width: 100%;
+  height: var(--wave-height);
   mask-image: linear-gradient(transparent, black 14% 86%, transparent);
 }
-.basket-copy { position: relative; translate: 0 calc(-34px * var(--gather)); }
-.basket-copy h3 { margin: 10px 12px; font-size: 22px; line-height: 26px; letter-spacing: -.5px; }
-.basket-faces { display: grid; }
+.basket-copy { position: relative; margin-top: 8px; }
+.basket-copy h3 { margin: 0; font-size: 22px; line-height: 26px; letter-spacing: -.5px; }
 .basket-face {
-  grid-area: 1 / 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 9px;
-  padding-inline: 8px;
+  gap: 8px;
   opacity: calc(1 - 2 * var(--gather));
   translate: 0 calc(-14px * var(--gather));
 }
+.basket-face[inert] { display: none; }
+.basket.is-switching .basket-face[inert] { display: flex; position: absolute; inset: 0 0 auto; }
 .basket-answer {
   opacity: calc(2 * var(--gather) - 1);
   translate: 0 calc(14px * (1 - var(--gather)));
 }
-.basket-face p { max-width: 310px; margin: 0; color: #b8bac2; font-size: 16px; line-height: 22px; letter-spacing: -.2px; }
-.basket-product { color: #ffda8b; font-size: 15px; font-weight: 550; }
-.basket-actions { display: flex; gap: 8px; margin-top: 6px; justify-content: center; }
-.basket-actions button {
+.basket-face p { max-width: 360px; margin: 0; color: #b8bac2; font-size: 16px; line-height: 22px; letter-spacing: -.2px; }
+.basket-cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 10px 17px;
-  border-radius: 24px;
-  background: #29292d;
+  margin-top: 8px;
+  min-width: 118px;
+  padding: 10px;
+  border-radius: 1000px;
+  background: #ffffff1a;
+  color: var(--text);
   font-size: 15px;
-  font-weight: 500;
+  font-weight: 400;
+  letter-spacing: -.24px;
+  line-height: 18px;
 }
-.basket-actions .basket-back { padding: 0; flex: none; width: 44px; }
-.basket-actions button:active { background: #3a3a3d; }
+.basket-cta span { padding: 3px 8px; white-space: nowrap; }
+.basket-cta:active { background: #ffffff26; }
 .basket-undo {
   display: flex;
   align-items: center;
@@ -1947,16 +1981,18 @@ button.dashboard-icon:hover { background: #ffffff25; }
   background: #1c1c1e;
   font-size: 15px;
 }
-.basket-undo button, .basket-details a { color: #a7c5ff; min-height: 44px; }
-.basket-details a { display: inline-flex; align-items: center; text-decoration: none; }
-.basket-details ol { padding-left: 21px; margin: 0; }
-.basket-details li { padding-left: 4px; margin-bottom: 12px; }
-.basket-details li::marker { color: #ffda8b; }
-.basket-details .primary { background: #343437; color: var(--text); }
+.basket-undo button { color: #a7c5ff; min-height: 44px; }
+.basket-details ol { padding-left: 22px; text-wrap: pretty; }
+.basket-details li + li { margin-top: 12px; }
+.basket-details li::marker { color: var(--secondary); }
+.basket-details a { min-height: 44px; margin-top: 8px; text-decoration: none; }
+@media (max-width: 300px) {
+  .cross-sell .inbox-card { gap: 6px; }
+}
 @media (max-width: 360px), (max-height: 700px) {
-  .basket { margin-top: 16px; }
-  .basket-wave canvas { height: 94px; }
-  .basket-copy h3 { margin-block: 4px 8px; font-size: 20px; line-height: 24px; }
+  .basket { margin-top: 16px; --wave-height: 94px; }
+  .basket-copy { margin-top: 4px; }
+  .basket-copy h3 { font-size: 20px; line-height: 24px; }
   .basket-face p { font-size: 15px; line-height: 20px; }
 }
 @media (max-height: 600px) {
@@ -2690,46 +2726,46 @@ function operationsMarkup() {
 // Demo data only. The gesture and the next step are shared by all three sizes.
 const basketOffers = {
   S: {
-    title: 'Предоплата за съёмку по ссылке',
-    fact: 'В прошлом месяце вы выставили 8 счетов за съёмку.',
+    title: 'Предоплата за съемку по ссылке',
+    fact: 'За месяц вы выставили 8 счетов. По ссылке клиенту не нужно вводить ваши реквизиты',
     product: 'Интернет-эквайринг',
-    explanation: 'Отправьте клиенту ссылку в чат. Он сможет заплатить картой или через СБП без ввода реквизитов.',
-    action: 'Что нужно для старта',
+    explanation: 'Вы отправляете ссылку в чат. Клиент вносит предоплату картой или через СБП',
+    action: 'Как начать',
     heading: 'Как принимать оплату по ссылке',
     steps: [
-      'Проверьте комиссию за приём платежей и способ выдачи чеков.',
-      'Подключите интернет-эквайринг. Сайт для оплаты по ссылке не нужен.',
-      'Создайте ссылку с суммой предоплаты и отправьте клиенту в чат.',
+      'Уточните комиссию и выберите, как выдавать чеки',
+      'Интернет‑эквайринг можно подключить без сайта',
+      'После подключения отправьте клиенту ссылку на сумму предоплаты',
     ],
     link: 'Об оплате по ссылке',
     url: 'https://www.tbank.ru/business/online-payments/bills/',
   },
   M: {
     title: 'Один реестр на 18 выплат',
-    fact: 'В прошлом месяце вы подготовили 18 отдельных платежей по зарплате.',
+    fact: 'В прошлом месяце вы переводили зарплату каждому сотруднику отдельно',
     product: 'Зарплатный проект',
-    explanation: 'Суммы по каждому сотруднику можно сверить в одном списке и передать его директору на подпись.',
+    explanation: 'Вы указываете суммы для всех сотрудников в одном реестре и отправляете его на подпись',
     action: 'Что проверить',
-    heading: 'Перед первой выплатой',
+    heading: 'Что проверить до первой выплаты',
     steps: [
-      'Уточните, какие выплаты можно объединить в один реестр.',
-      'Сравните условия переводов в банки сотрудников.',
-      'Согласуйте, кто подготовит и подпишет реестр.',
+      'Какие выплаты можно объединить в один реестр',
+      'Сколько стоят переводы в банки сотрудников',
+      'Кто подготовит реестр и у кого есть право подписи',
     ],
     link: 'О зарплатном проекте',
     url: 'https://www.tbank.ru/corporate/payout/salary/',
   },
   L: {
-    title: 'Как получить деньги до конца отсрочки',
-    fact: 'По вашему договору у покупателя есть 45 дней на оплату поставки.',
+    title: 'Как получить деньги за поставку раньше',
+    fact: 'По договору у покупателя есть 45 дней на оплату',
     product: 'Факторинг',
-    explanation: 'Можно обсудить с банком финансирование поставки. Срок оплаты для покупателя при этом сохранится.',
+    explanation: 'Банк может заплатить вам раньше. Для покупателя срок оплаты не изменится',
     action: 'Вопросы менеджеру',
     heading: 'Что обсудить с менеджером',
     steps: [
-      'Какие поставки подходят для финансирования и какие документы понадобятся?',
-      'Какая сумма будет доступна и в какие сроки?',
-      'Какова полная стоимость и кто несёт риск неоплаты?',
+      'Какие поставки подойдут и какие документы нужны?',
+      'Сколько денег можно получить и когда?',
+      'Сколько стоит финансирование и кто несет риск, если покупатель не заплатит?',
     ],
     link: 'Об условиях факторинга',
     url: 'https://www.tbank.ru/corporate/factoring/',
@@ -2745,33 +2781,22 @@ function basketMarkup() {
     <h2 tabindex="-1">Важное</h2>
     <div class="inbox-cards">${[loanPayment, paymentInformation].map(inboxCard).join('')}</div>
     <section class="basket" aria-label="Рекомендация" ${basketHidden ? 'hidden' : ''}>
-      <button type="button" class="basket-hide" data-action="hide-basket" aria-label="Скрыть рекомендацию">
-        <img class="light-ink" src="assets/promo-close.svg" alt="">
+      <button type="button" class="basket-hide" data-node-id="15036:153594" data-action="hide-basket" aria-label="Скрыть рекомендацию">
+        <img src="assets/balance-close.svg" alt="" draggable="false">
       </button>
-      <button type="button" class="basket-wave" aria-controls="basket-answer" aria-expanded="${basketOpen}" aria-label="Подробности рекомендации">
+      <button type="button" class="basket-wave" aria-controls="basket-answer" aria-expanded="${basketOpen}" aria-label="${basketOpen ? 'Свернуть рекомендацию' : 'Показать подробности'}">
         <canvas aria-hidden="true"></canvas>
       </button>
       <div class="basket-copy">
-        <h3>${item.title}</h3>
-        <div class="basket-faces">
-          <div class="basket-face basket-intro" ${basketOpen ? 'inert' : ''}>
-            <p>${item.fact}</p>
-            <div class="basket-actions">
-              <button type="button" class="basket-reveal" aria-controls="basket-answer" aria-expanded="${basketOpen}">Как это работает
-                <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h13m-5-5 5 5-5 5"/></svg>
-              </button>
-            </div>
-          </div>
-          <div class="basket-face basket-answer" id="basket-answer" ${basketOpen ? '' : 'inert'}>
-            <span class="basket-product">${item.product}</span>
-            <p>${item.explanation}</p>
-            <div class="basket-actions">
-              <button type="button" data-action="basket-details" aria-haspopup="dialog">${item.action}</button>
-              <button type="button" class="basket-back" aria-label="Свернуть рекомендацию">
-                <svg width="21" height="21" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 4-5 5 5 5M3 9h8c4 0 5.5 2 5.5 5v2"/></svg>
-              </button>
-            </div>
-          </div>
+        <div class="basket-face basket-intro" ${basketOpen ? 'inert' : ''}>
+          <h3>${item.title}</h3>
+          <p>${item.fact}</p>
+          <button type="button" class="basket-cta basket-reveal" data-node-id="9450:396571" aria-controls="basket-answer" aria-expanded="${basketOpen}"><span>Подробнее</span></button>
+        </div>
+        <div class="basket-face basket-answer" id="basket-answer" ${basketOpen ? '' : 'inert'}>
+          <h3 class="basket-product">${item.product}</h3>
+          <p>${item.explanation}</p>
+          <button type="button" class="basket-cta" data-node-id="9450:396571" data-action="basket-details" aria-haspopup="dialog"><span>${item.action}</span></button>
         </div>
       </div>
     </section>
@@ -2781,8 +2806,8 @@ function basketMarkup() {
   </div>`;
 }
 
-// Gather a family of waves into a single line. No animation loop when idle.
-function drawThreads(canvas, progress, glint = 0, flare = .5) {
+// The same weave serves all three recommendations. Time is measured in visible seconds.
+function drawThreads(canvas, progress, time = 0, touch = null, sweep = 0) {
   const ctx = canvas.getContext('2d');
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!ctx || !w || !h) return;
@@ -2793,46 +2818,74 @@ function drawThreads(canvas, progress, glint = 0, flare = .5) {
   }
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  const margin = 4 + progress * .16 * w;
+  const loose = 1 - progress;
+  const margin = 4 + progress * .20 * w;
+  const span = w - 2 * margin;
   const mid = h * (.55 - .16 * progress);
+  const force = (touch?.strength ?? 0) * loose;
+  const near = touch?.x ?? .5;
+  const lift = (touch?.y ?? .5) * h;
+  const glint = Math.sin(Math.PI * sweep);
+  const light = .51 + .19 * Math.sin(.71 * time) * loose;
+  const focus = light + (near - light) * force * .86;
   ctx.save();
-  ctx.translate(w / 2, mid);
-  ctx.scale(1, h / (w * .91));
-  const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, w * .46);
-  glow.addColorStop(0, `rgba(226,134,30,${.105 + .06 * glint})`);
-  glow.addColorStop(1, 'rgba(165,97,8,0)');
+  ctx.translate(margin + span * focus, mid + (lift - mid) * force);
+  // Keep the glow inside the shorter wave area as the strands gather.
+  ctx.scale(1, (h * loose + 54 * progress) / (w * .91));
+  const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, w * (.46 - .2 * force));
+  glow.addColorStop(0, `rgba(253, 161, 38, ${.085 + .07 * glint + .12 * force})`);
+  glow.addColorStop(1, 'rgba(113,67,37,0)');
   ctx.fillStyle = glow;
   ctx.fillRect(-w, -w, 2 * w, 2 * w);
   ctx.restore();
 
   const stroke = ctx.createLinearGradient(margin, 0, w - margin, 0);
   for (const [offset, color] of [
-    [0, '#ffd77c00'], [.12, '#ffc34790'], [.33, '#ffb119'], [.46, '#fff2a1'],
-    [.52, '#fff9ed'], [.62, '#ffdd2d'], [.84, '#ffaf3d99'], [1, '#ffb11900'],
+    [0, '#ffdca300'], [focus * .24, '#fdc16094'], [focus * .64, '#ffb119'],
+    [focus * .87, '#ffdd2d'], [focus, '#fff9ed'], [focus + (1 - focus) * .17, '#ffffcd'],
+    [focus + (1 - focus) * .42, '#ffb119'], [.86 + focus * .14, '#fdc16098'], [1, '#ffdca300'],
   ]) stroke.addColorStop(offset, color);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.strokeStyle = stroke;
-  const samples = Array.from({ length: 125 }, (_, i) => {
-    const u = i / 124;
-    return {
-      x: margin + u * (w - 2 * margin),
-      angle: 2 * Math.PI * u,
-      amplitude: h * Math.sin(Math.PI * u) ** 1.25,
-      pinch: glint * Math.exp(-(((u - flare) * 6) ** 2)),
-    };
-  });
+
+  // Separate the horizontal curve from the individual strands so their inner loop
+  // only needs multiply-adds, even at full refresh rate during a drag.
+  const drift = Math.sin(.51 * time) * .42;
+  const twist = Math.sin(.83 * time) * .52 + glint * 1.4;
+  const points = 112;
+  const path = new Float32Array((points + 1) * 6);
+  for (let i = 0; i <= points; i++) {
+    const u = i / points;
+    const a = 2 * Math.PI * u;
+    const edge = Math.sin(Math.PI * u) ** 1.25;
+    const distance = (u - near) * span / 54;
+    const pull = force * Math.exp(-distance * distance);
+    const pinch = glint * Math.exp(-(((u - .15 - .72 * sweep) * 6) ** 2));
+    const wave = h * edge * (1 - .67 * pinch);
+    const base = mid + wave * loose * .164 * Math.sin(1.34 * a - 1.6 + drift);
+    const spread = wave * (1 - .76 * pull);
+    const second = 1.72 * a + .43 - drift * 1.25;
+    const third = 2.4 * a + twist;
+    const j = i * 6;
+    path[j] = margin + u * span;
+    path[j + 1] = base + (lift - base) * pull * .88 * Math.min(1, edge * 5);
+    path[j + 2] = spread * loose * .189 * Math.sin(second);
+    path[j + 3] = spread * loose * .189 * Math.cos(second);
+    path[j + 4] = spread * (.092 * loose * Math.cos(third) + .015 * progress * Math.sin(1.5 * a));
+    path[j + 5] = spread * (-.092 * loose * Math.sin(third) + .015 * progress * Math.cos(1.5 * a));
+  }
   for (let j = 0; j < 68; j++) {
     const phase = j / 67 * 2 * Math.PI;
+    const c1 = Math.cos(phase * .65), s1 = Math.sin(phase * .65);
+    const c2 = Math.cos(phase), s2 = Math.sin(phase);
     ctx.beginPath();
-    for (const { x, angle, amplitude, pinch } of samples) {
-      const wave = .84 * (.195 * Math.sin(1.34 * angle - 1.6)
-        + .225 * Math.sin(1.72 * angle + phase * .65 + .43)
-        + .11 * Math.cos(2.4 * angle + phase + glint * 1.7));
-      const thread = wave * (1 - progress) + .015 * Math.sin(phase + angle * 1.5) * progress;
-      ctx.lineTo(x, mid + amplitude * (thread * (1 - .68 * pinch) + .08 * pinch * Math.sin(phase + angle)));
+    for (let i = 0; i < path.length; i += 6) {
+      ctx.lineTo(path[i], path[i + 1] + path[i + 2] * c1 + path[i + 3] * s1
+        + path[i + 4] * c2 + path[i + 5] * s2);
     }
-    ctx.globalAlpha = (.28 + .58 * Math.sin(phase * 2.7) ** 8) * (1 - .8 * progress);
+    const sheen = Math.sin(phase * 2.7 + .48 * time) ** 8;
+    ctx.globalAlpha = (.26 + .58 * sheen) * (1 - .8 * progress);
     ctx.lineWidth = .55 + .23 * Math.cos(phase * 3);
     ctx.stroke();
   }
@@ -2843,61 +2896,162 @@ function mountBasket(content) {
   const slot = content.querySelector('.basket');
   const wave = slot.querySelector('.basket-wave');
   const canvas = wave.querySelector('canvas');
-  let progress = Number(basketOpen);
-  let frame = 0;
-  function paint(value, glint, flare) {
-    progress = value;
-    slot.style.setProperty('--gather', value);
-    drawThreads(canvas, value, glint, flare);
-  }
-  paint(progress);
-  if (content !== screen) return; // Static preview behind the settings screen.
-  const observer = new ResizeObserver(() => paint(progress));
-  observer.observe(canvas);
+  const inbox = slot.closest('.inbox');
   const intro = slot.querySelector('.basket-intro');
   const answer = slot.querySelector('.basket-answer');
   const reveal = slot.querySelector('.basket-reveal');
+  let progress = Number(basketOpen);
+  slot.style.setProperty('--gather', progress);
+  drawThreads(canvas, progress);
+  if (content !== screen) return; // Static preview behind the settings screen.
+
+  let frame = 0, last = 0, time = 0, transition = null;
+  let visible = false, press = null, dragged = false;
+  const touch = { x: .5, y: .5, strength: 0 };
+  let targetX = .5, targetY = .5, pressure = 0, velocity = 0;
+  function paint(value, sweep = 0) {
+    if (value !== progress) slot.style.setProperty('--gather', value);
+    progress = value;
+    drawThreads(canvas, progress, time, touch, sweep);
+  }
+  function finishTransition() {
+    transition = null;
+    slot.classList.remove('is-switching');
+    if (basketOpen && !slot.hidden && !inbox.inert && !menuSheet.open && visible) {
+      answer.scrollIntoView({ block: 'nearest', behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+    }
+  }
+  function tick(now) {
+    frame = 0;
+    const active = transition || pressure || touch.strength;
+    // 30 fps is enough for the quiet drift. Touch and gathering use every frame.
+    if (!active && now - last < 31) {
+      frame = requestAnimationFrame(tick);
+      return;
+    }
+    const dt = Math.min(.05, Math.max(0, (now - last) / 1000));
+    last = now;
+    time += dt;
+    const follow = 1 - Math.exp(-dt * 31);
+    touch.x += (targetX - touch.x) * follow;
+    touch.y += (targetY - touch.y) * follow;
+    // Damped tension releases the strands with a small, soft overshoot.
+    const steps = Math.ceil(dt * 120);
+    for (let i = 0; i < steps; i++) {
+      const rate = pressure ? 27 : 14;
+      velocity += ((pressure - touch.strength) * rate * rate - 1.55 * rate * velocity) * dt / steps;
+      touch.strength += velocity * dt / steps;
+    }
+    if (!pressure && Math.abs(touch.strength) < .001 && Math.abs(velocity) < .01) {
+      touch.strength = velocity = 0;
+    }
+    if (transition) {
+      const { from, to, start, duration } = transition;
+      const t = Math.min(1, Math.max(0, (now - start) / duration));
+      paint(to + (from - to) * (1 - t) ** 3, t);
+      if (t === 1) finishTransition();
+    } else {
+      paint(progress);
+    }
+    if (transition || !basketOpen) frame = requestAnimationFrame(tick);
+  }
+  function sync() {
+    const paused = !visible || document.hidden || slot.hidden || inbox.inert || menuSheet.open;
+    if (paused || reducedMotion.matches || (basketOpen && !transition)) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      pressure = velocity = touch.strength = 0;
+      if (paused) press = null;
+      paint(Number(basketOpen));
+      if (transition) finishTransition();
+    } else if (!frame) {
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
+    }
+  }
+  const resize = new ResizeObserver(() => paint(progress));
+  resize.observe(canvas);
+  const visibility = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    sync();
+  });
+  visibility.observe(canvas);
+  const overlays = new MutationObserver(sync);
+  overlays.observe(inbox, { attributes: true, attributeFilter: ['inert'] });
+  overlays.observe(menuSheet, { attributes: true, attributeFilter: ['open'] });
+  overlays.observe(slot, { attributes: true, attributeFilter: ['hidden'] });
+  document.addEventListener('visibilitychange', sync);
+  reducedMotion.addEventListener('change', sync);
+
   function toggle() {
     basketOpen = !basketOpen;
+    slot.classList.add('is-switching');
     const moveFocus = (basketOpen ? intro : answer).contains(document.activeElement);
     intro.inert = basketOpen;
     answer.inert = !basketOpen;
     wave.setAttribute('aria-expanded', basketOpen);
+    wave.setAttribute('aria-label', basketOpen ? 'Свернуть рекомендацию' : 'Показать подробности');
     reveal.setAttribute('aria-expanded', basketOpen);
     const next = basketOpen ? answer.querySelector('button') : reveal;
     if (moveFocus) next.focus({ preventScroll: true });
     const item = basketOffers[basketSize];
-    announcement.textContent = basketOpen ? item.product + '. ' + item.explanation : item.fact;
-    if (basketOpen) next.scrollIntoView({ block: 'nearest', behavior: reducedMotion.matches ? 'instant' : 'smooth' });
-    cancelAnimationFrame(frame);
-    const target = Number(basketOpen);
-    const start = progress;
-    const begin = performance.now();
-    const duration = 310 * (1 + Math.abs(target - start));
-    function tick(now) {
-      const t = Math.max(0, (now - begin) / duration);
-      if (t >= 1 || reducedMotion.matches || slot.hidden) {
-        frame = 0;
-        paint(target);
-        return;
-      }
-      paint(start + (target - start) * (1 - (1 - t) ** 3), Math.sin(Math.PI * t), .15 + .72 * t);
-      frame = requestAnimationFrame(tick);
-    }
-    tick(begin);
+    announcement.textContent = basketOpen ? item.product + '. ' + item.explanation : item.title + '. ' + item.fact;
+    pressure = 0;
+    const to = Number(basketOpen);
+    transition = { from: progress, to, start: performance.now(), duration: 310 * (1 + Math.abs(to - progress)) };
+    sync();
   }
-  for (const button of [wave, reveal, slot.querySelector('.basket-back')]) button.addEventListener('click', toggle);
-  wave.addEventListener('pointermove', event => {
-    if (frame || reducedMotion.matches || event.pointerType === 'touch') return;
-    const bounds = canvas.getBoundingClientRect();
-    paint(progress, .65, (event.clientX - bounds.left) / bounds.width);
+  function pull(event, strength) {
+    if (basketOpen || reducedMotion.matches) return;
+    const rect = canvas.getBoundingClientRect();
+    targetX = Math.max(.04, Math.min(.96, (event.clientX - rect.left) / rect.width));
+    targetY = Math.max(.14, Math.min(.86, (event.clientY - rect.top) / rect.height));
+    if (!pressure && Math.abs(touch.strength) < .05) {
+      touch.x = targetX;
+      touch.y = targetY;
+    }
+    pressure = strength;
+  }
+  wave.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    press = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    dragged = false;
+    wave.setPointerCapture(event.pointerId);
+    pull(event, 1);
   });
-  wave.addEventListener('pointerleave', () => { if (!frame) paint(progress); });
+  wave.addEventListener('pointermove', event => {
+    if (!event.isPrimary) return;
+    if (press?.id === event.pointerId) {
+      if (Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8) dragged = true;
+      pull(event, 1);
+    } else if (!event.buttons && event.pointerType !== 'touch') {
+      pull(event, .58);
+    }
+  });
+  function release(event) {
+    if (press?.id !== event.pointerId) return;
+    if (event.type !== 'pointerup') dragged = true;
+    press = null;
+    pressure = 0;
+  }
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) wave.addEventListener(type, release);
+  wave.addEventListener('pointerleave', () => { if (!press) pressure = 0; });
+  wave.addEventListener('click', event => {
+    // Pointer capture can deliver a click even after a long drag. Keyboard clicks still work.
+    if (dragged && event.detail) return;
+    toggle();
+  });
+  reveal.addEventListener('click', toggle);
   return () => {
-    observer.disconnect();
+    resize.disconnect();
+    visibility.disconnect();
+    overlays.disconnect();
+    document.removeEventListener('visibilitychange', sync);
+    reducedMotion.removeEventListener('change', sync);
     cancelAnimationFrame(frame);
   };
 }
+
 let unmountBasket;
 
 function setBasketHidden(hidden) {
@@ -2909,27 +3063,16 @@ function setBasketHidden(hidden) {
 }
 
 function openBasketDetails(trigger) {
-  if (navigationSwipe || screenPush || screen.querySelector('.longread')) return;
   const item = basketOffers[basketSize];
-  trigger.setAttribute('aria-expanded', 'true');
-  screen.insertAdjacentHTML('beforeend', `<div class="longread">
-    <section class="longread-sheet basket-details" role="dialog" aria-modal="true" aria-labelledby="basket-title">
-      <header>
-        <h2 tabindex="-1" id="basket-title">${item.heading}</h2>
-        <button type="button" class="longread-handle" data-action="close-longread" aria-label="Закрыть"></button>
-      </header>
-      <div class="longread-body">
-        <ol>${item.steps.map(step => `<li>${step}</li>`).join('')}</ol>
-        <a href="${item.url}" target="_blank" rel="noopener noreferrer">${item.link} ↗</a>
-      </div>
-      <div class="bottom-actions">
-        <button type="button" class="primary" data-action="close-longread">Готово</button>
-      </div>
-    </section>
-  </div>`);
-  nav.inert = true;
-  screen.querySelector('.inbox').inert = true;
-  screen.querySelector('#basket-title').focus({ preventScroll: true });
+  showInboxSheet(trigger, {
+    title: item.heading,
+    body: `<div class="longread-body">
+      <ol class="story-intro">${item.steps.map(step => `<li>${step}</li>`).join('')}</ol>
+      <a href="${item.url}" target="_blank" rel="noopener noreferrer">${item.link} ↗</a>
+    </div>`,
+    action: 'close-longread',
+    label: 'Готово',
+  });
 }
 
 function emptyMarkup() {
@@ -3296,28 +3439,46 @@ function longreadHandleLabel(step) {
   return ['Развернуть до графика', 'Развернуть на весь экран', 'Свернуть до графика'][step];
 }
 
-function openLongread(initialStep = 1, trigger = screen.querySelector('.read-more')) {
+// A short recommendation uses the same sheet as a longread, with a single resting height.
+function showInboxSheet(trigger, { title, body, action, label, step = null }) {
   if (screen.querySelector('.longread') || navigationSwipe || screenPush) return;
-  const classic = scenario === 'classic-longread';
-  const title = classic ? (actSigned ? 'Акт подписан' : 'Акт на подпись') : digestTitle;
-  const [action, label] = classic
-    ? (actSigned ? ['close-longread', 'Готово'] : ['sign-act', 'Подписать'])
-    : ['digest-operations', 'Посмотреть операции'];
+  const fixed = step === null;
+  const titleId = fixed ? 'basket-title' : 'digest-title';
+  const handle = fixed
+    ? 'data-action="close-longread" aria-label="Закрыть"'
+    : `aria-keyshortcuts="ArrowUp ArrowDown" aria-label="${longreadHandleLabel(step)}"`;
   app.querySelector('.completion-toast')?.remove();
   trigger.setAttribute('aria-expanded', 'true');
   screen.insertAdjacentHTML('beforeend', `<div class="longread">
-    <section class="longread-sheet" data-step="${initialStep}" role="dialog" aria-modal="true" aria-labelledby="digest-title">
+    <section class="longread-sheet${fixed ? ' basket-details' : ''}" ${fixed ? '' : `data-step="${step}"`} role="dialog" aria-modal="true" aria-labelledby="${titleId}">
       <header>
-        <h2 tabindex="-1" id="digest-title">${title}</h2>
-        <button type="button" class="longread-handle" aria-keyshortcuts="ArrowUp ArrowDown" aria-label="${longreadHandleLabel(initialStep)}"></button>
+        <h2 tabindex="-1" id="${titleId}">${title}</h2>
+        <button type="button" class="longread-handle" ${handle}></button>
       </header>
-      ${classic ? actMarkup() : digestChartMarkup()}
+      ${body}
       <div class="bottom-actions">
         <button type="button" class="primary" data-action="${action}">${label}</button>
       </div>
     </section>
   </div>`);
   const sheet = screen.querySelector('.longread-sheet');
+  nav.inert = true;
+  screen.querySelector('.inbox').inert = true;
+  sheet.querySelector('h2').focus({ preventScroll: true });
+  return sheet;
+}
+
+function openLongread(initialStep = 1, trigger = screen.querySelector('.read-more')) {
+  const classic = scenario === 'classic-longread';
+  const title = classic ? (actSigned ? 'Акт подписан' : 'Акт на подпись') : digestTitle;
+  const [action, label] = classic
+    ? (actSigned ? ['close-longread', 'Готово'] : ['sign-act', 'Подписать'])
+    : ['digest-operations', 'Посмотреть операции'];
+  const sheet = showInboxSheet(trigger, {
+    title, action, label, step: initialStep,
+    body: classic ? actMarkup() : digestChartMarkup(),
+  });
+  if (!sheet) return;
   if (classic) {
     bindStoryScroll(sheet);
   } else {
@@ -3340,9 +3501,6 @@ function openLongread(initialStep = 1, trigger = screen.querySelector('.read-mor
     startLongreadResize(sheet, next);
     settleNavigationSwipe(true);
   });
-  nav.inert = true;
-  screen.querySelector('.inbox').inert = true;
-  screen.querySelector('#digest-title').focus({ preventScroll: true });
 }
 
 function closeLongread() {
@@ -3991,7 +4149,7 @@ document.addEventListener('pointerdown', event => {
   const homeTouch = document.documentElement.hasAttribute('data-home-screen') && event.pointerType === 'touch';
   if (!picker && !homeTouch && !onSnotHome()) return;
   hideDemoControls();
-  if (event.target.closest('input, select, .completion-toast, .digest-plot') || navigationSwipe || screenPush) return;
+  if (event.target.closest('input, select, .completion-toast, .digest-plot, .basket-wave') || navigationSwipe || screenPush) return;
   demoPress = event;
   demoPressTimer = window.setTimeout(() => {
     demoPress = null;
@@ -4811,7 +4969,7 @@ function installNavigationSwipes(root) {
     if (navigationSwipe) return;
     blockClick = false;
     drag = null;
-    if (moving || screenPush || gesture || event.target.closest('.notice, .completion-toast, input, select, textarea, a')) return;
+    if (moving || screenPush || gesture || event.target.closest('.notice, .completion-toast, .basket-wave, input, select, textarea, a')) return;
     const menu = root === menuSheet;
     const sheet = menu ? menuSheet : event.target.closest('.welcome, .longread-sheet');
     const scroller = event.target.closest('.longread-body') ?? sheet;
