@@ -1763,45 +1763,12 @@ button.dashboard-icon:hover { background: #ffffff25; }
   border-radius: 24px;
   isolation: isolate;
 }
-.empty-bell img { position: absolute; display: block; pointer-events: none; }
-.empty-bell-sleep { inset: 8.08px auto auto 14.89px; }
-.empty-bell-zzz {
-  inset: -21.38px auto auto 84.95px;
-  animation: empty-bell-sleep 2.8s ease-in-out infinite;
-}
-.empty-bell-awake { inset: -31.44px auto auto -35.87px; }
-.empty-bell-strike {
-  inset: -43.94px auto auto -48.2px;
-  transform-origin: 113.44px 112.34px;
-  opacity: 0;
-}
-.empty-bell-vibration { inset: 22.44px auto auto 3.16px; }
-.empty-bell-sparkles { inset: 101.53px auto auto 35.19px; }
-.empty-bell-effect { opacity: 0; }
-.empty-bell.is-ringing .empty-bell-awake { animation: empty-bell-rest 740ms linear; }
-.empty-bell.is-ringing .empty-bell-strike { animation: empty-bell-ring 740ms ease-in-out; }
-.empty-bell.is-ringing .empty-bell-effect { animation: empty-bell-effect 500ms ease-out; }
-@keyframes empty-bell-sleep {
-  0%, 100% { opacity: .76; transform: translateY(0); }
-  50% { opacity: 1; transform: translateY(-4px); }
-}
-@keyframes empty-bell-rest {
-  0%, 90% { opacity: 0; }
-  100% { opacity: 1; }
-}
-@keyframes empty-bell-ring {
-  0% { opacity: 1; transform: rotate(-15deg); }
-  20% { transform: rotate(15deg); }
-  40% { transform: rotate(-11deg); }
-  60% { transform: rotate(8deg); }
-  80% { transform: rotate(-4deg); }
-  90% { opacity: 1; }
-  100% { opacity: 0; transform: rotate(0); }
-}
-@keyframes empty-bell-effect {
-  0% { opacity: 1; }
-  40% { opacity: .7; }
-  100% { opacity: 0; }
+.empty-bell canvas {
+  position: absolute;
+  inset: -24px;
+  width: 176px;
+  height: 176px;
+  pointer-events: none;
 }
 .empty-state-title {
   margin: 0;
@@ -3075,20 +3042,162 @@ function openBasketDetails(trigger) {
   });
 }
 
+// Вариант Б. Считаем форму и блики один раз при первом открытии пустого экрана.
+function createBellPainter() {
+  const shield = new Path2D('M0 0H23.9623V12.0703C23.9623 15.1646 22.3142 18.0239 19.6388 19.5712L11.9812 24L4.3235 19.5712C1.64808 18.0239 0 15.1646 0 12.0703V0Z');
+  const step = 5.6;
+  const cells = [];
+  const mix = (a, b, t) => a + (b - a) * t;
+  const clamp = value => Math.max(0, Math.min(1, value));
+  function smooth(a, b, value) {
+    const t = clamp((value - a) / (b - a));
+    return t * t * (3 - 2 * t);
+  }
+  function color(from, to, amount) {
+    const channel = shift => Math.round(mix((from >> shift) & 255, (to >> shift) & 255, amount));
+    return (channel(16) << 16) | (channel(8) << 8) | channel(0);
+  }
+  function pose(time, keys) {
+    for (let i = 1; i < keys.length; i++) {
+      const [a, start] = keys[i - 1], [b, end] = keys[i];
+      if (time < b) return mix(start, end, smooth(a, b, time));
+    }
+    return keys[keys.length - 1][1];
+  }
+
+  for (let row = -10; row <= 10; row++) {
+    for (let col = -9; col <= 9; col++) {
+      const x = col * step, y = row * step, absX = Math.abs(x);
+      const clapper = y >= 38.3;
+      let coverage, sleep, awake, weight = 1;
+      if (y < -38.5) {
+        const d = Math.hypot(x, y + 45.65);
+        coverage = smooth(12.1, 8.9, d) * smooth(2.1, 5.1, d);
+        sleep = 0x714325;
+        awake = color(0xffb119, 0x714325, .23 * smooth(-6, 7, x));
+      } else if (clapper) {
+        coverage = smooth(15.7, 11.3, Math.hypot(x, y - 41.3));
+        sleep = color(0x2d1403, 0x714325, .48 + .4 * smooth(43, 54, y));
+        awake = 0x714325;
+      } else if (y >= 20) {
+        coverage = smooth(10.3, 6.1, Math.hypot(Math.max(absX - 41, 0), y - 28.45));
+        const shade = smooth(24, 36, y);
+        sleep = color(0x714325, 0x2d1403, .36 * shade);
+        awake = color(0xffb119, 0x714325, .54 * shade);
+      } else {
+        const d = y < -5.6 ? Math.hypot(x, y + 5.6) : absX - 6.6 * smooth(3, 25, y);
+        coverage = smooth(38.1, 33, d);
+        const light = Math.exp(-(((x + 15) / 9) ** 2 + ((y + 15) / 16) ** 2));
+        const edge = smooth(27, 38, d);
+        weight = .86 - .41 * light + .035 * edge + .095 * smooth(-10, 22, x);
+        const shade = clamp(.24 + .27 * smooth(-33, 24, y) + .58 * smooth(-5, 31, x) - .2 * light - .12 * edge);
+        sleep = color(0xfdc160, 0x714325, Math.min(1, .19 + .86 * shade));
+        awake = color(0xffdd2d, 0xffb119, smooth(.05, .95, shade));
+      }
+      // При пробуждении щиты расходятся, затем собираются снизу вверх.
+      const noise = Math.sin((col * 63 + row * 633) * 17.159 + 1.489) * 3457.299;
+      const seed = noise - Math.floor(noise);
+      const delay = 90 + (53 - y) * 1.99 + absX * .51 + seed * 12;
+      const density = .33 + .52 * Math.exp(-(((Math.hypot(x, y) + .34 * y - 26) / 18) ** 2));
+      const field = step * density * (.73 + .16 * seed) * smooth(62, 42, Math.abs(y)) * smooth(56, 34, absX);
+      cells.push({ x, y, clapper, sleep, awake, weight, seed, delay, field, coverage: coverage > .16 ? coverage : 0 });
+    }
+  }
+
+  return function drawBell(canvas, time, repeat = false, phase = 0, marksOnly = false) {
+    const ctx = canvas.getContext('2d');
+    const scale = canvas.width / 176;
+    // Поворачиваем сетку вокруг подвеса. Все щиты сохраняют вертикальную ориентацию.
+    function draw(x, y, size, ink) {
+      const s = scale * size / 24;
+      ctx.setTransform(s, 0, 0, s, (88 + x) * scale - 11.98115 * s, (88 + y) * scale - 12 * s);
+      ctx.fillStyle = '#' + ink.toString(16).padStart(6, '0');
+      ctx.fill(shield);
+    }
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    if (marksOnly) {
+      // Во сне обновляем только область двух букв Z над куполом.
+      ctx.clearRect(108, 0, 68, 51);
+    } else {
+      ctx.clearRect(0, 0, 176, 176);
+      const angle = pose(time, [[0,0],[346,0],[463,-14],[611,9.4],[742,-3.6],[835,1.3],[900,0]]) * Math.PI / 180;
+      const lift = pose(time, [[0,0],[132,2],[346,-3],[448,-6],[614,-1.7],[720,-2.4],[900,0]]);
+      const swing = pose(time, [[0,0],[351,0],[465,-8],[598,6],[750,-4],[900,0]]);
+      const cos = Math.cos(angle), sin = Math.sin(angle);
+      for (const cell of cells) {
+        const { x, y, clapper, sleep, awake, weight, seed, delay, field, coverage } = cell;
+        const enter = smooth(delay - 16, delay + 121, time);
+        const travel = smooth(0, 92 + 18 * seed, time) * (1 - enter);
+        const pulse = 1 + .056 * Math.sin(Math.PI * smooth(delay + 84, delay + 169, time));
+        const size = mix(step * Math.min(.935, weight * pulse) * coverage, field, travel);
+        if (size < .81) continue;
+        const px = x * (1 + .33 * travel);
+        const py = mix(y + (clapper ? 3 : 0), y * 1.27, travel) + 6;
+        const ink = color(repeat ? awake : color(sleep, awake, enter), 0xfdc160, travel);
+        draw(px * cos - py * sin + (clapper ? swing : 0), px * sin + py * cos - 6 + lift, size, ink);
+      }
+    }
+    if (!repeat && time < 108) {
+      for (let z = 0; z < 2; z++) {
+        const fade = 1 - smooth(z * 30, 86 + z * 22, time);
+        const drift = 2.3 * Math.sin(phase * Math.PI / 1400 - z * .74);
+        const unit = z ? 3.88 : 2.61;
+        for (let j = -2; j <= 2; j++) {
+          for (let i = -2; i <= 2; i++) {
+            if (Math.abs(j) !== 2 && i !== -j) continue;
+            draw((z ? 50 : 30) + i * unit, (z ? -64 : -47) + drift + j * unit - (1 - fade) * 6, unit * .936 * fade, 0x714325);
+          }
+        }
+      }
+    }
+    for (const side of [-1, 1]) {
+      for (let row = 0; row < 2; row++) {
+        const t = time - (side > 0 ? 420 : 552) - row * 42;
+        if (t <= 0 || t > 226) continue;
+        const amplitude = smooth(0, 62, t) * (1 - smooth(88, 226, t));
+        for (let i = -1 - row; i <= 1 + row; i++) {
+          const x = side * (49 + row * 7 + smooth(0, 226, t) * 10 - 1.08 * i * i);
+          draw(x, i * 7 - 10, amplitude * (row ? 4.9 : 5.7), row ? 0xffdd2d : 0xffb119);
+        }
+      }
+    }
+  };
+}
+
+let paintBell, bellFrame;
+function showBell(canvas, { awake, ring, repeat, preview }) {
+  paintBell ??= createBellPainter();
+  if (!preview) cancelAnimationFrame(bellFrame);
+  if (preview || reducedMotion.matches || (awake && !ring)) {
+    paintBell(canvas, awake ? 900 : 0);
+    return;
+  }
+  const start = performance.now();
+  let last;
+  function tick(now) {
+    if (!canvas.isConnected) return;
+    if (reducedMotion.matches) {
+      paintBell(canvas, awake ? 900 : 0);
+      return;
+    }
+    if (awake) {
+      const time = Math.min(900, Math.max(0, now - start));
+      paintBell(canvas, time, repeat, start);
+      if (time === 900) return;
+    } else if (last === undefined || now - last >= 40) {
+      paintBell(canvas, 0, false, now, last !== undefined);
+      last = now;
+    }
+    bellFrame = requestAnimationFrame(tick);
+  }
+  tick(start);
+}
+
 function emptyMarkup() {
   return `<section class="empty-state" aria-labelledby="empty-state-title" data-node-id="14961:317083">
     <div>
       <button class="empty-bell" type="button" data-action="empty-bell" aria-label="Разбудить колокольчик">
-        <span class="empty-bell-sleeping" aria-hidden="true">
-          <img class="empty-bell-zzz" src="assets/empty-bell-zzz.svg" alt="">
-          <img class="empty-bell-sleep" src="assets/empty-bell-sleep.svg" alt="">
-        </span>
-        <span class="empty-bell-active" aria-hidden="true" hidden>
-          <img class="empty-bell-vibration empty-bell-effect" src="assets/empty-bell-vibration.svg" alt="">
-          <img class="empty-bell-sparkles empty-bell-effect" src="assets/empty-bell-sparkles.svg" alt="">
-          <img class="empty-bell-strike" src="assets/empty-bell-strike.svg" alt="">
-          <img class="empty-bell-awake" src="assets/empty-bell-awake.svg" alt="">
-        </span>
+        <canvas width="528" height="528" aria-hidden="true"></canvas>
       </button>
       <div class="empty-state-copy" aria-live="polite">
         <h2 class="empty-state-title" id="empty-state-title" tabindex="-1">Пока тут тихо</h2>
@@ -3110,20 +3219,18 @@ function updateEmptyState(ring = false, content = screen) {
   if (!offer && document.activeElement === offerButton) bell.focus({preventScroll: true});
   state.dataset.nodeId = offer?.nodeId ?? '14961:317083';
   bell.setAttribute('aria-label', offer ? 'Показать другое предложение' : 'Разбудить колокольчик');
-  state.querySelector('.empty-bell-sleeping').hidden = Boolean(offer);
-  state.querySelector('.empty-bell-active').hidden = !offer;
+  showBell(bell.querySelector('canvas'), {
+    awake: Boolean(offer), ring, repeat: !offerButton.hidden, preview: content !== screen,
+  });
   state.querySelector('.empty-state-title').textContent = offer?.heading ?? 'Пока тут тихо';
   state.querySelector('.empty-state-description').hidden = Boolean(offer);
   offerButton.textContent = offer?.action ?? '';
   offerButton.hidden = !offer;
-  bell.classList.remove('is-ringing');
   if (content !== screen) return;
   window.clearTimeout(emptySleepTimer);
   if (!offer) return;
 
   if (ring && !reducedMotion.matches) {
-    void bell.offsetWidth;
-    bell.classList.add('is-ringing');
     const copy = state.querySelector('.empty-state-copy');
     for (const animation of copy.getAnimations()) animation.cancel();
     copy.animate([{opacity: .45, transform: 'translateY(3px) scale(.98)'}, {opacity: 1, transform: 'none'}], {
@@ -3845,6 +3952,7 @@ function paintPage(root, target, cardIndex = index) {
 }
 
 function render(focusTarget = '') {
+  cancelAnimationFrame(bellFrame);
   unmountBasket?.();
   unmountBasket = undefined;
   cancelDemoPress();
@@ -4361,6 +4469,8 @@ function pushScreen(nextView) {
   const source = app.cloneNode(false);
   source.classList.add('screen-push-source');
   source.append(statusBar.cloneNode(false), appPage.cloneNode(true), home.cloneNode(false));
+  const bell = source.querySelector('.empty-bell canvas');
+  if (bell) bell.getContext('2d').drawImage(screen.querySelector('.empty-bell canvas'), 0, 0);
   source.setAttribute('aria-hidden', 'true');
   source.inert = true;
   for (const element of source.querySelectorAll('[id]')) element.removeAttribute('id');
@@ -5274,7 +5384,9 @@ for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
 
 // Review links open a specific demo without changing the saved first visit.
 const reviewScenario = new URLSearchParams(location.search).get('scenario');
-if (reviewScenario === 'cross-sell') {
+if (reviewScenario === 'empty') {
+  selectScenario('empty');
+} else if (reviewScenario === 'cross-sell') {
   const size = new URLSearchParams(location.search).get('size')?.toUpperCase();
   if (Object.hasOwn(basketOffers, size)) basketSize = size;
   emptyVariant = 'cross-sell';
