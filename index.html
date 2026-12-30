@@ -3046,6 +3046,8 @@ function openBasketDetails(trigger) {
 function createBellPainter() {
   const shield = new Path2D('M0 0H23.9623V12.0703C23.9623 15.1646 22.3142 18.0239 19.6388 19.5712L11.9812 24L4.3235 19.5712C1.64808 18.0239 0 15.1646 0 12.0703V0Z');
   const step = 5.6;
+  const silver = [0xc4c4c4, 0xb3b3b3, 0xa0a0a0, 0x898989, 0x6c6c6c];
+  const swayKeys = [[0, 0], [660, 1], [1510, -.78], [2190, .24], [2700, 0]];
   const cells = [];
   const mix = (a, b, t) => a + (b - a) * t;
   const clamp = value => Math.max(0, Math.min(1, value));
@@ -3068,22 +3070,22 @@ function createBellPainter() {
   for (let row = -10; row <= 10; row++) {
     for (let col = -9; col <= 9; col++) {
       const x = col * step, y = row * step, absX = Math.abs(x);
-      const clapper = y >= 38.3;
+      const handle = y < -38.5, clapper = y >= 38.3;
       let coverage, sleep, awake, weight = 1;
-      if (y < -38.5) {
+      if (handle) {
         const d = Math.hypot(x, y + 45.65);
         coverage = smooth(12.1, 8.9, d) * smooth(2.1, 5.1, d);
-        sleep = 0x714325;
-        awake = color(0xffb119, 0x714325, .23 * smooth(-6, 7, x));
+        sleep = 0x898989;
+        awake = color(0xffb119, 0xff7e16, .36 * smooth(-6, 7, x));
       } else if (clapper) {
         coverage = smooth(15.7, 11.3, Math.hypot(x, y - 41.3));
-        sleep = color(0x2d1403, 0x714325, .48 + .4 * smooth(43, 54, y));
-        awake = 0x714325;
+        sleep = 0x6c6c6c;
+        awake = 0x898989;
       } else if (y >= 20) {
         coverage = smooth(10.3, 6.1, Math.hypot(Math.max(absX - 41, 0), y - 28.45));
         const shade = smooth(24, 36, y);
-        sleep = color(0x714325, 0x2d1403, .36 * shade);
-        awake = color(0xffb119, 0x714325, .54 * shade);
+        sleep = shade < .5 ? 0x898989 : 0x6c6c6c;
+        awake = color(0xffb119, 0xff7e16, .68 * shade);
       } else {
         const d = y < -5.6 ? Math.hypot(x, y + 5.6) : absX - 6.6 * smooth(3, 25, y);
         coverage = smooth(38.1, 33, d);
@@ -3091,16 +3093,22 @@ function createBellPainter() {
         const edge = smooth(27, 38, d);
         weight = .86 - .41 * light + .035 * edge + .095 * smooth(-10, 22, x);
         const shade = clamp(.24 + .27 * smooth(-33, 24, y) + .58 * smooth(-5, 31, x) - .2 * light - .12 * edge);
-        sleep = color(0xfdc160, 0x714325, Math.min(1, .19 + .86 * shade));
+        sleep = silver[Math.round(shade * (silver.length - 1))];
         awake = color(0xffdd2d, 0xffb119, smooth(.05, .95, shade));
       }
+      // Подвес неподвижен. Покачивание идёт от купола к краю, язычок чуть запаздывает.
+      const depth = Math.min(1, (y + 44) / 78);
+      const swayDelay = 200 + depth * 390 + x * 1.25 + (clapper ? 155 : 0);
+      const swayGain = clapper ? 1.22 : depth + .14 * Math.sin(Math.PI * depth);
       // При пробуждении щиты расходятся, затем собираются снизу вверх.
       const noise = Math.sin((col * 63 + row * 633) * 17.159 + 1.489) * 3457.299;
       const seed = noise - Math.floor(noise);
       const delay = 90 + (53 - y) * 1.99 + absX * .51 + seed * 12;
       const density = .33 + .52 * Math.exp(-(((Math.hypot(x, y) + .34 * y - 26) / 18) ** 2));
       const field = step * density * (.73 + .16 * seed) * smooth(62, 42, Math.abs(y)) * smooth(56, 34, absX);
-      cells.push({ x, y, clapper, sleep, awake, weight, seed, delay, field, coverage: coverage > .16 ? coverage : 0 });
+      if (coverage <= .16) coverage = 0;
+      const restSize = step * Math.min(.935, weight) * coverage;
+      cells.push({ x, y, handle, clapper, sleep, awake, weight, seed, delay, field, coverage, restSize, swayDelay, swayGain });
     }
   }
 
@@ -3116,7 +3124,7 @@ function createBellPainter() {
     }
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     if (marksOnly) {
-      // Во сне обновляем только область двух букв Z над куполом.
+      // В паузе между покачиваниями двигаются только буквы Z.
       ctx.clearRect(108, 0, 68, 51);
     } else {
       ctx.clearRect(0, 0, 176, 176);
@@ -3124,8 +3132,16 @@ function createBellPainter() {
       const lift = pose(time, [[0,0],[132,2],[346,-3],[448,-6],[614,-1.7],[720,-2.4],[900,0]]);
       const swing = pose(time, [[0,0],[351,0],[465,-8],[598,6],[750,-4],[900,0]]);
       const cos = Math.cos(angle), sin = Math.sin(angle);
+      const strength = repeat ? 0 : 2.8 * (1 - smooth(0, 125, time));
       for (const cell of cells) {
         const { x, y, clapper, sleep, awake, weight, seed, delay, field, coverage } = cell;
+        if (!time && cell.restSize < .81) continue;
+        const drift = strength && !cell.handle ? strength * pose(phase - cell.swayDelay, swayKeys) : 0;
+        const dx = drift * cell.swayGain, dy = -drift * x / 112;
+        if (!time) {
+          draw(x + dx, y + (clapper ? 3 : 0) + dy, cell.restSize, repeat ? awake : sleep);
+          continue;
+        }
         const enter = smooth(delay - 16, delay + 121, time);
         const travel = smooth(0, 92 + 18 * seed, time) * (1 - enter);
         const pulse = 1 + .056 * Math.sin(Math.PI * smooth(delay + 84, delay + 169, time));
@@ -3133,8 +3149,8 @@ function createBellPainter() {
         if (size < .81) continue;
         const px = x * (1 + .33 * travel);
         const py = mix(y + (clapper ? 3 : 0), y * 1.27, travel) + 6;
-        const ink = color(repeat ? awake : color(sleep, awake, enter), 0xfdc160, travel);
-        draw(px * cos - py * sin + (clapper ? swing : 0), px * sin + py * cos - 6 + lift, size, ink);
+        const ink = color(repeat ? awake : color(sleep, awake, enter), 0xffb119, travel);
+        draw(px * cos - py * sin + (clapper ? swing : 0) + dx, px * sin + py * cos - 6 + lift + dy, size, ink);
       }
     }
     if (!repeat && time < 108) {
@@ -3145,7 +3161,7 @@ function createBellPainter() {
         for (let j = -2; j <= 2; j++) {
           for (let i = -2; i <= 2; i++) {
             if (Math.abs(j) !== 2 && i !== -j) continue;
-            draw((z ? 50 : 30) + i * unit, (z ? -64 : -47) + drift + j * unit - (1 - fade) * 6, unit * .936 * fade, 0x714325);
+            draw((z ? 50 : 30) + i * unit, (z ? -64 : -47) + drift + j * unit - (1 - fade) * 6, unit * .936 * fade, 0x898989);
           }
         }
       }
@@ -3164,15 +3180,17 @@ function createBellPainter() {
   };
 }
 
-let paintBell, bellFrame;
+let paintBell, bellFrame, bellPhase = 0;
 function showBell(canvas, { awake, ring, repeat, preview }) {
   paintBell ??= createBellPainter();
   if (!preview) cancelAnimationFrame(bellFrame);
+  if (!preview && !awake) bellPhase = 0;
   if (preview || reducedMotion.matches || (awake && !ring)) {
     paintBell(canvas, awake ? 900 : 0);
     return;
   }
   const start = performance.now();
+  const pauseStart = 3500;
   let last;
   function tick(now) {
     if (!canvas.isConnected) return;
@@ -3182,10 +3200,14 @@ function showBell(canvas, { awake, ring, repeat, preview }) {
     }
     if (awake) {
       const time = Math.min(900, Math.max(0, now - start));
-      paintBell(canvas, time, repeat, start);
+      // Начинаем звонок с последнего показанного положения щитов.
+      paintBell(canvas, time, repeat, bellPhase);
       if (time === 900) return;
-    } else if (last === undefined || now - last >= 40) {
-      paintBell(canvas, 0, false, now, last !== undefined);
+    } else if (last === undefined || now - last >= (bellPhase >= pauseStart ? 40 : 15)) {
+      const paused = bellPhase >= pauseStart;
+      const elapsed = last === undefined ? 0 : Math.min(now - last, 80);
+      bellPhase = (bellPhase + elapsed) % 5600;
+      paintBell(canvas, 0, false, bellPhase, paused && bellPhase >= pauseStart);
       last = now;
     }
     bellFrame = requestAnimationFrame(tick);
